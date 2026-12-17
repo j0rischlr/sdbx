@@ -1,0 +1,180 @@
+import { Theme } from "../theme.slint";
+
+export component SdbxIcon inherits Rectangle {
+    in property <string> name: "cube";
+    in property <color> icon-color: Theme.text-primary;
+    in property <length> size: 18px;
+
+    width: size;
+    height: size;
+    background: transparent;
+
+    // Cube / Sandbox
+    if name == "cube": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 12 2 L 21 7 L 21 17 L 12 22 L 3 17 L 3 7 Z M 12 22 L 12 12 M 21 7 L 12 12 L 3 7";
+        animate stroke { duration: Theme.anim-normal; }
+    }
+
+    // Sun
+    if name == "sun": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 12 7 A 5 5 0 1 0 12 17 A 5 5 0 1 0 12 7 M 12 2 L 12 4 M 12 20 L 12 22 M 4.93 4.93 L 6.34 6.34 M 17.66 17.66 L 19.07 19.07 M 2 12 L 4 12 M 20 12 L 22 12 M 4.93 19.07 L 6.34 17.66 M 17.66 6.34 L 19.07 4.93";
+        animate stroke { duration: Theme.anim-normal; }
+    }
+
+    // Moon
+    if name == "moon": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 21 12.79 A 9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79 Z";
+        animate stroke { duration: Theme.anim-normal; }
+    }
+
+    // Terminal
+    if name == "terminal": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 4 17 L 10 11 L 4 5 M 12 19 L 20 19";
+        animate stroke { duration: Theme.anim-normal; }
+    }
+
+    // Desktop / Display
+    if name == "desktop": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 3 4 L 21 4 L 21 16 L 3 16 Z M 8 20 L 16 20 M 12 16 L 12 20";
+        animate stroke { duration: Theme.anim-normal; }
+    }
+
+    // Bolt / Quick launch
+    if name == "bolt": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 13 2 L 3 14 L 12 14 L 11 22 L 21 10 L 12 10 Z";
+        animate stroke { duration: Theme.anim-normal; }
+    }
+
+    // Sliders / Config
+    if name == "sliders": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 4 21 L 4 14 M 4 10 L 4 3 M 12 21 L 12 12 M 12 8 L 12 3 M 20 21 L 20 16 M 20 12 L 20 3 M 2 14 L 6 14 M 10 8 L 14 8 M 18 16 L 22 16";
+        animate stroke { duration: Theme.anim-normal; }
+    }
+
+    // Globe / Network
+    if name == "globe": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 12 2 A 10 10 0 1 0 12 22 A 10 10 0 1 0 12 2 M 2 12 L 22 12 M 12 2 A 14 14 0 0 1 16 12 A 14 14 0 0 1 12 22 A 14 14 0 0 1 8 12 A 14 14 0 0 1 12 2";
+        animate stroke { duration: Theme.anim-normal; }
+    }
+
+    // Folder
+    if name == "folder": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 3 6 L 9 6 L 11 9 L 21 9 L 21 19 L 3 19 Z";
+        animate stroke { duration: Theme.anim-normal; }
+    }
+
+    // Play
+    if name == "play": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 6 4 L 20 12 L 6 20 Z";
+        animate stroke { duration: Theme.anim-normal; }
+    }
+
+    // Stop
+    if name == "stop": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 6 6 L 18 6 L 18 18 L 6 18 Z";
+        animate stroke { duration: Theme.anim-normal; }
+    }
+
+    // Trash
+    if name == "trash": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 3 6 L 21 6 M 8 6 L 8 3 L 16 3 L 16 6 M 6 6 L 7 21 L 17 21 L 18 6";
+        animate stroke { duration: Theme.anim-normal; }
+    }
+
+    // Refresh
+    if name == "refresh": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 21 12 A 9 9 0 1 1 18.36 5.64 L 21 8 M 21 3 L 21 8 L 16 8";
+        animate stroke { duration: Theme.anim-normal; }
+    }
+}

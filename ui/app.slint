@@ -1,0 +1,337 @@
+import { Theme } from "theme.slint";
+import { LogLineUi, PreflightStatusUi, QuickConfigUi, SandboxSummaryUi } from "types.slint";
+import { SdbxIcon } from "components/icon.slint";
+import { HomeView } from "views/home_view.slint";
+import { QuickConfigView } from "views/quick_config_view.slint";
+import { DashboardView } from "views/dashboard_view.slint";
+
+export { PreflightStatusUi, QuickConfigUi, SandboxSummaryUi, LogLineUi }
+
+export component AppWindow inherits Window {
+    title: "sdbx — Sandboxes Linux à la volée";
+    min-width: 880px;
+    min-height: 600px;
+    preferred-width: 1040px;
+    preferred-height: 700px;
+    background: Theme.bg-canvas;
+
+    in-out property <bool> dark-mode <=> Theme.dark-mode;
+    in-out property <int> active-view: 0; // 0 = Home, 1 = QuickConfig, 2 = Dashboard
+
+    in-out property <PreflightStatusUi> preflight;
+    in-out property <QuickConfigUi> quick-config;
+    in-out property <[SandboxSummaryUi]> sandboxes: [];
+    in-out property <int> sandbox-count: 0;
+    in-out property <SandboxSummaryUi> selected-sandbox;
+    in-out property <[LogLineUi]> selected-logs: [];
+    in-out property <string> build-step-message: "";
+
+    // Toast notification state
+    property <bool> toast-visible: false;
+    property <string> toast-message: "";
+    property <int> toast-level: 0;
+
+    public function show-toast(msg: string, level: int) {
+        toast-message = msg;
+        toast-level = level;
+        toast-visible = true;
+        toast-timer.running = true;
+    }
+
+    toast-timer := Timer {
+        interval: 4s;
+        running: false;
+        triggered => {
+            root.toast-visible = false;
+            self.running = false;
+        }
+    }
+
+    callback toggle-theme-clicked();
+    callback recheck-preflight-clicked();
+    callback quick-launch-clicked();
+    callback custom-launch-clicked(QuickConfigUi);
+    callback pick-exchange-folder-clicked();
+    callback select-sandbox-clicked(string);
+    callback open-terminal-clicked(string);
+    callback open-wayland-terminal-clicked(string);
+    callback open-exchange-clicked(string);
+    callback run-quick-cmd-clicked(string, string);
+    callback stop-sandbox-clicked(string);
+    callback start-sandbox-clicked(string);
+    callback destroy-sandbox-clicked(string);
+    callback clear-logs-clicked(string);
+
+    animate background { duration: Theme.anim-normal; }
+
+    VerticalLayout {
+        // Header minimaliste (56px)
+        Rectangle {
+            height: 56px;
+            background: Theme.bg-surface;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            animate background, border-color { duration: Theme.anim-normal; }
+
+            HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 16px;
+
+                // Logo
+                HorizontalLayout {
+                    spacing: 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 30px;
+                            height: 30px;
+                            border-radius: 8px;
+                            background: Theme.accent-soft;
+                            SdbxIcon {
+                                name: "cube";
+                                icon-color: Theme.accent;
+                                size: 18px;
+                            }
+                        }
+                    }
+                    Text {
+                        text: "sdbx";
+                        font-size: 18px;
+                        font-weight: 800;
+                        color: Theme.text-primary;
+                        vertical-alignment: center;
+                    }
+                }
+
+                // Navigation onglets
+                HorizontalLayout {
+                    spacing: 6px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            height: 32px;
+                            border-radius: 8px;
+                            background: active-view == 0 ? Theme.bg-elevated : transparent;
+                            animate background { duration: Theme.anim-fast; }
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 12px;
+                                Text {
+                                    text: "Accueil";
+                                    font-size: 13px;
+                                    font-weight: active-view == 0 ? 700 : 500;
+                                    color: active-view == 0 ? Theme.text-primary : Theme.text-secondary;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { active-view = 0; }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            height: 32px;
+                            border-radius: 8px;
+                            background: active-view == 1 ? Theme.bg-elevated : transparent;
+                            animate background { duration: Theme.anim-fast; }
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 12px;
+                                Text {
+                                    text: "Configurer";
+                                    font-size: 13px;
+                                    font-weight: active-view == 1 ? 700 : 500;
+                                    color: active-view == 1 ? Theme.text-primary : Theme.text-secondary;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { active-view = 1; }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            height: 32px;
+                            border-radius: 8px;
+                            background: active-view == 2 ? Theme.bg-elevated : transparent;
+                            animate background { duration: Theme.anim-fast; }
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 12px;
+                                Text {
+                                    text: sandbox-count > 0 ? "Sandboxes (" + sandbox-count + ")" : "Tableau de bord";
+                                    font-size: 13px;
+                                    font-weight: active-view == 2 ? 700 : 500;
+                                    color: active-view == 2 ? Theme.text-primary : Theme.text-secondary;
+                                    vertical-alignment: center;
+                                }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { active-view = 2; }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                // Pastille état moteur
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        height: 28px;
+                        border-radius: 14px;
+                        background: preflight.core-ready ? Theme.success-soft : Theme.warning-soft;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 12px;
+                            spacing: 6px;
+                            VerticalLayout {
+                                alignment: center;
+                                Rectangle {
+                                    width: 7px;
+                                    height: 7px;
+                                    border-radius: 4px;
+                                    background: preflight.core-ready ? Theme.success : Theme.warning;
+                                }
+                            }
+                            Text {
+                                text: preflight.core-ready ? "Podman prêt" : "Prérequis";
+                                font-size: 12px;
+                                font-weight: 600;
+                                color: preflight.core-ready ? Theme.success : Theme.warning;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                // Bouton Thème Clair/Sombre
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 36px;
+                        height: 36px;
+                        border-radius: 10px;
+                        background: theme-touch.has-hover ? Theme.bg-elevated : transparent;
+                        border-width: 1px;
+                        border-color: Theme.border-subtle;
+                        animate background, border-color { duration: Theme.anim-fast; }
+
+                        SdbxIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            name: dark-mode ? "sun" : "moon";
+                            icon-color: Theme.text-primary;
+                            size: 18px;
+                        }
+
+                        theme-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.toggle-theme-clicked(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Zone de contenu avec transitions d'opacité entre vues
+        Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+
+            HomeView {
+                width: parent.width;
+                height: parent.height;
+                visible: active-view == 0;
+                opacity: active-view == 0 ? 1.0 : 0.0;
+                animate opacity { duration: Theme.anim-normal; }
+
+                preflight: root.preflight;
+                sandbox-count: root.sandbox-count;
+
+                quick-launch => { root.quick-launch-clicked(); }
+                open-quick-config => { active-view = 1; }
+                open-dashboard => { active-view = 2; }
+                recheck-preflight => { root.recheck-preflight-clicked(); }
+            }
+
+            QuickConfigView {
+                width: parent.width;
+                height: parent.height;
+                visible: active-view == 1;
+                opacity: active-view == 1 ? 1.0 : 0.0;
+                animate opacity { duration: Theme.anim-normal; }
+
+                config <=> root.quick-config;
+                preflight: root.preflight;
+
+                back-clicked => { active-view = 0; }
+                pick-exchange-folder => { root.pick-exchange-folder-clicked(); }
+                launch-clicked(cfg) => { root.custom-launch-clicked(cfg); }
+            }
+
+            DashboardView {
+                width: parent.width;
+                height: parent.height;
+                visible: active-view == 2;
+                opacity: active-view == 2 ? 1.0 : 0.0;
+                animate opacity { duration: Theme.anim-normal; }
+
+                sandboxes: root.sandboxes;
+                selected-sandbox: root.selected-sandbox;
+                logs: root.selected-logs;
+                build-step-message: root.build-step-message;
+
+                new-sandbox-clicked => { active-view = 1; }
+                select-sandbox(id) => { root.select-sandbox-clicked(id); }
+                open-terminal(id) => { root.open-terminal-clicked(id); }
+                open-wayland-terminal(id) => { root.open-wayland-terminal-clicked(id); }
+                open-exchange(id) => { root.open-exchange-clicked(id); }
+                run-quick-cmd(id, cmd) => { root.run-quick-cmd-clicked(id, cmd); }
+                stop-sandbox(id) => { root.stop-sandbox-clicked(id); }
+                start-sandbox(id) => { root.start-sandbox-clicked(id); }
+                destroy-sandbox(id) => { root.destroy-sandbox-clicked(id); }
+                clear-logs(id) => { root.clear-logs-clicked(id); }
+            }
+        }
+    }
+
+    // Toast flottant discret en bas à droite
+    if toast-visible: Rectangle {
+        x: parent.width - self.width - 20px;
+        y: parent.height - self.height - 20px;
+        width: min(380px, toast-text.preferred-width + 32px);
+        height: 44px;
+        border-radius: Theme.radius-sm;
+        background: Theme.bg-elevated;
+        border-width: 1px;
+        border-color: {
+            if toast-level == 1 { Theme.success }
+            else if toast-level == 2 { Theme.warning }
+            else if toast-level == 3 { Theme.danger }
+            else { Theme.accent }
+        };
+
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            toast-text := Text {
+                text: toast-message;
+                font-size: 12px;
+                font-weight: 600;
+                color: Theme.text-primary;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+}

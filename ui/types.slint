@@ -1,0 +1,56 @@
+export struct PreflightStatusUi {
+    core-ready: bool,
+    podman-installed: bool,
+    podman-rootless-ready: bool,
+    weston-installed: bool,
+    wayland-ready: bool,
+    dri-available: bool,
+    base-image-cached: bool,
+    terminal-name: string,
+    install-hint: string,
+    summary: string,
+}
+
+export struct QuickConfigUi {
+    name: string,
+    network-enabled: bool,
+    display-mode: int,       // 0 = CLI, 1 = Desktop Wayland
+    resolution-idx: int,     // 0 = 1280x800, 1 = 1600x900
+    lifecycle-mode: int,     // 0 = Éphémère, 1 = Persistante
+    exchange-enabled: bool,
+    exchange-path: string,
+    exchange-read-only: bool,
+    memory-idx: int,         // 0 = 1G, 1 = 2G, 2 = 4G, 3 = 8G
+    cpu-idx: int,            // 0 = 1, 1 = 2, 2 = 4
+    enable-gpu: bool,
+    git-url: string,
+}
+
+export struct SandboxSummaryUi {
+    id: string,
+    name: string,
+    status-code: int,        // 0=Preparing, 1=Starting, 2=Running, 3=Stopping, 4=Stopped, 5=Error
+    status-label: string,
+    is-pulsing: bool,
+    is-running: bool,
+    is-stopped: bool,
+    is-preparing: bool,
+    is-wayland: bool,
+    network-enabled: bool,
+    is-ephemeral: bool,
+    has-exchange: bool,
+    exchange-path: string,
+    cpu-ratio: float,
+    cpu-text: string,
+    mem-ratio: float,
+    mem-text: string,
+    pids-text: string,
+    build-step: string,
+    selected: bool,
+}
+
+export struct LogLineUi {
+    timestamp: string,
+    level: int,              // 0=Info, 1=Success, 2=Warning, 3=Error, 4=Output
+    message: string,
+}

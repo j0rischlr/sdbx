@@ -1,0 +1,53 @@
+import { Theme } from "../theme.slint";
+
+export component StatusBadge inherits Rectangle {
+    in property <string> label: "Inconnu";
+    in property <int> status-code: 0; // 0=Preparing, 1=Starting, 2=Running, 3=Stopping, 4=Stopped, 5=Error
+    in property <bool> pulsing: false;
+
+    height: 26px;
+    border-radius: 13px;
+
+    property <color> dot-color: {
+        if status-code == 2 { Theme.success }
+        else if status-code == 0 || status-code == 1 || status-code == 3 { Theme.warning }
+        else if status-code == 5 { Theme.danger }
+        else { Theme.text-muted }
+    };
+
+    background: {
+        if status-code == 2 { Theme.success-soft }
+        else if status-code == 0 || status-code == 1 || status-code == 3 { Theme.warning-soft }
+        else if status-code == 5 { Theme.danger-soft }
+        else { Theme.bg-elevated }
+    };
+
+    animate background { duration: Theme.anim-normal; }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 12px;
+        spacing: 7px;
+        alignment: center;
+
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                border-radius: 4px;
+                background: dot-color;
+                opacity: pulsing ? (0.5 + 0.5 * sin(animation-tick() / 450ms * 180deg)) : 1.0;
+            }
+        }
+
+        Text {
+            text: label;
+            color: dot-color;
+            font-size: 12px;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}

@@ -1,0 +1,55 @@
+FROM docker.io/library/ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    sudo \
+    git \
+    curl \
+    wget \
+    ca-certificates \
+    bash-completion \
+    nano \
+    vim \
+    jq \
+    ripgrep \
+    build-essential \
+    python3 \
+    python3-pip \
+    locales \
+    dbus-x11 \
+    foot \
+    libgl1 \
+    libegl1 \
+    mesa-utils \
+    fonts-dejavu-core \
+    adwaita-icon-theme \
+    xdg-utils \
+    && locale-gen en_US.UTF-8 \
+    && rm -rf /var/lib/apt/lists/*
+
+ARG USER_UID=1000
+ARG USER_GID=1000
+
+RUN set -eux; \
+    existing_user="$(getent passwd "${USER_UID}" | cut -d: -f1 || true)"; \
+    if [ -n "${existing_user}" ] && [ "${existing_user}" != "sandbox" ]; then \
+        usermod -l sandbox -d /home/sandbox -m "${existing_user}"; \
+        groupmod -n sandbox "${existing_user}" || true; \
+    elif [ -z "${existing_user}" ]; then \
+        if ! getent group "${USER_GID}" >/dev/null; then \
+            groupadd -g "${USER_GID}" sandbox; \
+        fi; \
+        useradd -m -u "${USER_UID}" -g "${USER_GID}" -s /bin/bash sandbox; \
+    fi; \
+    echo "sandbox ALL=(ALL) NOPASSWD: ALL" > /etc/sudoers.d/sandbox; \
+    chmod 0440 /etc/sudoers.d/sandbox; \
+    mkdir -p /home/sandbox/workspace /exchange; \
+    chown -R "${USER_UID}:${USER_GID}" /home/sandbox
+
+RUN printf '\nexport PS1="\\[\\e[1;36m\\][sdbx:\\h]\\[\\e[0m\\] \\[\\e[1;34m\\]\\w\\[\\e[0m\\]\\$ "\n' >> /home/sandbox/.bashrc
+
+USER sandbox
+WORKDIR /home/sandbox/workspace
+ENV LANG=en_US.UTF-8
+ENV LC_ALL=en_US.UTF-8

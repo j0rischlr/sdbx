@@ -1,0 +1,405 @@
+import { LineEdit, ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { PreflightStatusUi, QuickConfigUi } from "../types.slint";
+import { SdbxIcon } from "../components/icon.slint";
+import { ActionButton } from "../components/action_button.slint";
+import { ToggleSwitch } from "../components/toggle_switch.slint";
+import { SegmentedControl } from "../components/segmented_control.slint";
+
+component OptionCard inherits Rectangle {
+    border-radius: Theme.radius-md;
+    background: Theme.bg-surface;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    animate background, border-color { duration: Theme.anim-normal; }
+}
+
+export component QuickConfigView inherits Rectangle {
+    in-out property <QuickConfigUi> config;
+    in property <PreflightStatusUi> preflight;
+
+    callback back-clicked();
+    callback pick-exchange-folder();
+    callback launch-clicked(QuickConfigUi);
+
+    background: transparent;
+
+    VerticalLayout {
+        // Barre supérieure de la vue
+        Rectangle {
+            height: 58px;
+            background: transparent;
+            HorizontalLayout {
+                padding-left: 24px;
+                padding-right: 24px;
+                spacing: 14px;
+                VerticalLayout {
+                    alignment: center;
+                    ActionButton {
+                        label: "← Retour";
+                        variant: "ghost";
+                        clicked => { root.back-clicked(); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Text {
+                        text: "Paramétrage rapide";
+                        font-size: 18px;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                VerticalLayout {
+                    alignment: center;
+                    width: 240px;
+                    LineEdit {
+                        placeholder-text: "Nom (auto si vide)";
+                        text: config.name;
+                        edited(val) => { config.name = val; }
+                    }
+                }
+            }
+        }
+
+        ScrollView {
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                padding-left: 24px;
+                padding-right: 24px;
+                padding-bottom: 24px;
+                spacing: 16px;
+
+                // Ligne 1 : Affichage & Réseau
+                HorizontalLayout {
+                    spacing: 16px;
+
+                    // Carte Affichage (CLI / Wayland)
+                    OptionCard {
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 12px;
+
+                            HorizontalLayout {
+                                spacing: 10px;
+                                SdbxIcon {
+                                    name: config.display-mode == 1 ? "desktop" : "terminal";
+                                    icon-color: Theme.accent;
+                                    size: 18px;
+                                }
+                                Text {
+                                    text: "Environnement d'affichage";
+                                    font-size: 14px;
+                                    font-weight: 700;
+                                    color: Theme.text-primary;
+                                }
+                            }
+
+                            SegmentedControl {
+                                options: ["CLI (Terminal)", "Desktop Wayland"];
+                                selected-index: config.display-mode;
+                                changed(idx) => { config.display-mode = idx; }
+                            }
+
+                            if config.display-mode == 1: VerticalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: "Résolution du bureau imbriqué (Weston) :";
+                                    font-size: 12px;
+                                    color: Theme.text-secondary;
+                                }
+                                SegmentedControl {
+                                    options: ["1280 × 800", "1600 × 900"];
+                                    selected-index: config.resolution-idx;
+                                    changed(idx) => { config.resolution-idx = idx; }
+                                }
+                                if !preflight.wayland-ready: Text {
+                                    text: "Attention : `weston` ou une session Wayland hôte n'a pas été détectée.";
+                                    font-size: 11px;
+                                    color: Theme.warning;
+                                    wrap: word-wrap;
+                                }
+                            }
+
+                            if config.display-mode == 0: Text {
+                                text: "Ouvre automatiquement votre terminal hôte attaché à la sandbox.";
+                                font-size: 12px;
+                                color: Theme.text-secondary;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    // Carte Réseau & Cycle de vie
+                    OptionCard {
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 14px;
+
+                            HorizontalLayout {
+                                spacing: 10px;
+                                SdbxIcon {
+                                    name: "globe";
+                                    icon-color: config.network-enabled ? Theme.success : Theme.danger;
+                                    size: 18px;
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text {
+                                        text: "Accès réseau";
+                                        font-size: 14px;
+                                        font-weight: 700;
+                                        color: Theme.text-primary;
+                                    }
+                                    Text {
+                                        text: config.network-enabled
+                                            ? "Internet activé (pasta rootless)"
+                                            : "Hors-ligne strict (--network=none)";
+                                        font-size: 12px;
+                                        color: Theme.text-secondary;
+                                    }
+                                }
+                                ToggleSwitch {
+                                    checked: config.network-enabled;
+                                    toggled(val) => { config.network-enabled = val; }
+                                }
+                            }
+
+                            Rectangle {
+                                height: 1px;
+                                background: Theme.border-subtle;
+                            }
+
+                            VerticalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: "Cycle de vie";
+                                    font-size: 14px;
+                                    font-weight: 700;
+                                    color: Theme.text-primary;
+                                }
+                                SegmentedControl {
+                                    options: ["Éphémère (auto-nettoyée)", "Persistante (conservée)"];
+                                    selected-index: config.lifecycle-mode;
+                                    changed(idx) => { config.lifecycle-mode = idx; }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Ligne 2 : Dossier d'échange & Ressources
+                HorizontalLayout {
+                    spacing: 16px;
+
+                    // Dossier d'échange
+                    OptionCard {
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 12px;
+
+                            HorizontalLayout {
+                                spacing: 10px;
+                                SdbxIcon {
+                                    name: "folder";
+                                    icon-color: Theme.accent;
+                                    size: 18px;
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text {
+                                        text: "Dossier d'échange (/exchange)";
+                                        font-size: 14px;
+                                        font-weight: 700;
+                                        color: Theme.text-primary;
+                                    }
+                                    Text {
+                                        text: "Partage optionnel d'un unique répertoire hôte.";
+                                        font-size: 12px;
+                                        color: Theme.text-secondary;
+                                    }
+                                }
+                                ToggleSwitch {
+                                    checked: config.exchange-enabled;
+                                    toggled(val) => { config.exchange-enabled = val; }
+                                }
+                            }
+
+                            if config.exchange-enabled: VerticalLayout {
+                                spacing: 10px;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Rectangle {
+                                        horizontal-stretch: 1;
+                                        height: 36px;
+                                        border-radius: Theme.radius-sm;
+                                        background: Theme.bg-elevated;
+                                        border-width: 1px;
+                                        border-color: Theme.border-subtle;
+                                        HorizontalLayout {
+                                            padding-left: 10px;
+                                            padding-right: 10px;
+                                            Text {
+                                                text: config.exchange-path == "" ? "Aucun dossier sélectionné…" : config.exchange-path;
+                                                font-size: 12px;
+                                                color: config.exchange-path == "" ? Theme.text-muted : Theme.text-primary;
+                                                vertical-alignment: center;
+                                                overflow: elide;
+                                            }
+                                        }
+                                    }
+                                    ActionButton {
+                                        label: "Choisir…";
+                                        variant: "secondary";
+                                        clicked => { root.pick-exchange-folder(); }
+                                    }
+                                }
+
+                                SegmentedControl {
+                                    options: ["Lecture / Écriture", "Lecture seule"];
+                                    selected-index: config.exchange-read-only ? 1 : 0;
+                                    changed(idx) => { config.exchange-read-only = (idx == 1); }
+                                }
+                            }
+                        }
+                    }
+
+                    // Ressources & GPU
+                    OptionCard {
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            padding: 18px;
+                            spacing: 12px;
+
+                            Text {
+                                text: "Ressources allouées";
+                                font-size: 14px;
+                                font-weight: 700;
+                                color: Theme.text-primary;
+                            }
+
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: "Mémoire RAM";
+                                    font-size: 12px;
+                                    color: Theme.text-secondary;
+                                }
+                                SegmentedControl {
+                                    options: ["1 Go", "2 Go", "4 Go", "8 Go"];
+                                    selected-index: config.memory-idx;
+                                    changed(idx) => { config.memory-idx = idx; }
+                                }
+                            }
+
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: "Cœurs CPU";
+                                    font-size: 12px;
+                                    color: Theme.text-secondary;
+                                }
+                                SegmentedControl {
+                                    options: ["1 CPU", "2 CPU", "4 CPU"];
+                                    selected-index: config.cpu-idx;
+                                    changed(idx) => { config.cpu-idx = idx; }
+                                }
+                            }
+
+                            if config.display-mode == 1: HorizontalLayout {
+                                spacing: 10px;
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    Text {
+                                        text: "Accélération GPU (/dev/dri)";
+                                        font-size: 12px;
+                                        font-weight: 600;
+                                        color: Theme.text-primary;
+                                    }
+                                }
+                                ToggleSwitch {
+                                    checked: config.enable-gpu;
+                                    enabled: preflight.dri-available;
+                                    toggled(val) => { config.enable-gpu = val; }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Ligne 3 : Clonage Git au démarrage (optionnel)
+                OptionCard {
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 10px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Text {
+                                text: "Cloner un dépôt Git au démarrage (optionnel)";
+                                font-size: 14px;
+                                font-weight: 700;
+                                color: Theme.text-primary;
+                                horizontal-stretch: 1;
+                            }
+                            if !config.network-enabled: Text {
+                                text: "Nécessite Réseau ON";
+                                font-size: 11px;
+                                color: Theme.warning;
+                            }
+                        }
+                        LineEdit {
+                            enabled: config.network-enabled;
+                            placeholder-text: "https://github.com/utilisateur/depot.git";
+                            text: config.git-url;
+                            edited(val) => { config.git-url = val; }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Barre inférieure d'action
+        Rectangle {
+            height: 68px;
+            background: Theme.bg-surface;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            animate background, border-color { duration: Theme.anim-normal; }
+
+            HorizontalLayout {
+                padding-left: 24px;
+                padding-right: 24px;
+                spacing: 12px;
+
+                Text {
+                    text: (config.display-mode == 1 ? "Desktop Wayland" : "CLI")
+                        + " · "
+                        + (config.network-enabled ? "Réseau ON" : "Hors-ligne")
+                        + " · "
+                        + (config.lifecycle-mode == 0 ? "Éphémère" : "Persistante");
+                    font-size: 13px;
+                    font-weight: 500;
+                    color: Theme.text-secondary;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    ActionButton {
+                        label: "Créer et lancer";
+                        icon-name: "play";
+                        variant: "primary";
+                        enabled: preflight.core-ready;
+                        clicked => { root.launch-clicked(config); }
+                    }
+                }
+            }
+        }
+    }
+}

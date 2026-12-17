@@ -1,0 +1,55 @@
+import { Theme } from "../theme.slint";
+
+export component MetricBar inherits Rectangle {
+    in property <string> label: "";
+    in property <string> value-text: "0%";
+    in property <float> ratio: 0.0;
+    in property <color> bar-color: Theme.accent;
+
+    height: 62px;
+    border-radius: Theme.radius-md;
+    background: Theme.bg-elevated;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+
+    animate background, border-color { duration: Theme.anim-normal; }
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            Text {
+                text: label;
+                font-size: 12px;
+                font-weight: 500;
+                color: Theme.text-secondary;
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: value-text;
+                font-size: 12px;
+                font-weight: 700;
+                color: Theme.text-primary;
+            }
+        }
+
+        Rectangle {
+            height: 7px;
+            border-radius: 4px;
+            background: Theme.bg-canvas;
+            clip: true;
+
+            Rectangle {
+                x: 0px;
+                y: 0px;
+                height: parent.height;
+                width: parent.width * clamp(ratio, 0.0, 1.0);
+                border-radius: 4px;
+                background: bar-color;
+
+                animate width { duration: 350ms; easing: ease-out; }
+            }
+        }
+    }
+}

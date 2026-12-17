@@ -1,0 +1,62 @@
+import { Theme } from "../theme.slint";
+
+export component SegmentedControl inherits Rectangle {
+    in property <[string]> options: [];
+    in-out property <int> selected-index: 0;
+    in property <bool> enabled: true;
+    callback changed(int);
+
+    height: 36px;
+    border-radius: Theme.radius-sm;
+    background: Theme.bg-elevated;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    opacity: enabled ? 1.0 : 0.45;
+
+    animate background, border-color, opacity { duration: Theme.anim-normal; }
+
+    // Pilule active animée
+    Rectangle {
+        property <int> count: max(1, options.length);
+        property <length> slot-w: (parent.width - 6px) / count;
+
+        x: 3px + selected-index * slot-w;
+        y: 3px;
+        width: slot-w;
+        height: parent.height - 6px;
+        border-radius: 6px;
+        background: Theme.bg-surface;
+        border-width: 1px;
+        border-color: Theme.border-subtle;
+
+        animate x, width { duration: 200ms; easing: cubic-bezier(0.22, 1, 0.36, 1); }
+        animate background, border-color { duration: Theme.anim-normal; }
+    }
+
+    HorizontalLayout {
+        padding: 3px;
+        for opt[idx] in options: Rectangle {
+            horizontal-stretch: 1;
+            background: transparent;
+
+            Text {
+                text: opt;
+                font-size: 13px;
+                font-weight: idx == selected-index ? 600 : 500;
+                color: idx == selected-index ? Theme.text-primary : Theme.text-secondary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                animate color { duration: Theme.anim-fast; }
+            }
+
+            TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: root.enabled ? pointer : default;
+                clicked => {
+                    root.selected-index = idx;
+                    root.changed(idx);
+                }
+            }
+        }
+    }
+}

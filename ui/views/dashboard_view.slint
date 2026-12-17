@@ -1,0 +1,378 @@
+import { LineEdit, ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import { LogLineUi, SandboxSummaryUi } from "../types.slint";
+import { SdbxIcon } from "../components/icon.slint";
+import { ActionButton } from "../components/action_button.slint";
+import { StatusBadge } from "../components/status_badge.slint";
+import { MetricBar } from "../components/metric_bar.slint";
+
+export component DashboardView inherits Rectangle {
+    in property <[SandboxSummaryUi]> sandboxes: [];
+    in property <SandboxSummaryUi> selected-sandbox;
+    in property <[LogLineUi]> logs: [];
+    in property <string> build-step-message: "";
+
+    callback new-sandbox-clicked();
+    callback select-sandbox(string);
+    callback open-terminal(string);
+    callback open-wayland-terminal(string);
+    callback open-exchange(string);
+    callback run-quick-cmd(string, string);
+    callback stop-sandbox(string);
+    callback start-sandbox(string);
+    callback destroy-sandbox(string);
+    callback clear-logs(string);
+
+    property <string> quick-cmd-input: "";
+
+    background: transparent;
+
+    HorizontalLayout {
+        // Colonne gauche : liste des sandboxes
+        Rectangle {
+            width: 245px;
+            background: Theme.bg-surface;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            animate background, border-color { duration: Theme.anim-normal; }
+
+            VerticalLayout {
+                padding: 14px;
+                spacing: 12px;
+
+                ActionButton {
+                    label: "+ Nouvelle sandbox";
+                    variant: "primary";
+                    clicked => { root.new-sandbox-clicked(); }
+                }
+
+                if sandboxes.length == 0: VerticalLayout {
+                    padding: 12px;
+                    Text {
+                        text: "Aucune sandbox active.";
+                        font-size: 13px;
+                        color: Theme.text-secondary;
+                        horizontal-alignment: center;
+                    }
+                }
+
+                ScrollView {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        spacing: 8px;
+                        for sb in sandboxes: Rectangle {
+                            height: 62px;
+                            border-radius: Theme.radius-sm;
+                            background: sb.selected ? Theme.accent-soft : (item-touch.has-hover ? Theme.bg-elevated : transparent);
+                            border-width: 1px;
+                            border-color: sb.selected ? Theme.accent : Theme.border-subtle;
+                            animate background, border-color { duration: Theme.anim-fast; }
+
+                            HorizontalLayout {
+                                padding: 10px;
+                                spacing: 8px;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    Text {
+                                        text: sb.name;
+                                        font-size: 13px;
+                                        font-weight: 700;
+                                        color: Theme.text-primary;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: (sb.is-wayland ? "Wayland" : "CLI")
+                                            + " · "
+                                            + (sb.network-enabled ? "Net ON" : "Net OFF");
+                                        font-size: 11px;
+                                        color: Theme.text-secondary;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 9px;
+                                        height: 9px;
+                                        border-radius: 5px;
+                                        background: {
+                                            if sb.status-code == 2 { Theme.success }
+                                            else if sb.status-code == 5 { Theme.danger }
+                                            else if sb.status-code == 4 { Theme.text-muted }
+                                            else { Theme.warning }
+                                        };
+                                    }
+                                }
+                            }
+
+                            item-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.select-sandbox(sb.id); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Zone principale droite : détail de la sandbox sélectionnée
+        Rectangle {
+            horizontal-stretch: 1;
+            background: transparent;
+
+            if sandboxes.length == 0: VerticalLayout {
+                alignment: center;
+                spacing: 14px;
+                Text {
+                    text: "Prêt à isoler un environnement";
+                    font-size: 20px;
+                    font-weight: 700;
+                    color: Theme.text-primary;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "Créez une sandbox éphémère ou configurée depuis l'accueil.";
+                    font-size: 13px;
+                    color: Theme.text-secondary;
+                    horizontal-alignment: center;
+                }
+            }
+
+            if sandboxes.length > 0: VerticalLayout {
+                padding: 22px;
+                spacing: 16px;
+
+                // En-tête sandbox + boutons d'action
+                HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 4px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Text {
+                                text: selected-sandbox.name;
+                                font-size: 22px;
+                                font-weight: 800;
+                                color: Theme.text-primary;
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                StatusBadge {
+                                    label: selected-sandbox.status-label;
+                                    status-code: selected-sandbox.status-code;
+                                    pulsing: selected-sandbox.is-pulsing;
+                                }
+                            }
+                        }
+                        Text {
+                            text: (selected-sandbox.is-wayland ? "Bureau Wayland imbriqué" : "Terminal CLI")
+                                + "  •  "
+                                + (selected-sandbox.network-enabled ? "Réseau ON" : "Hors-ligne strict")
+                                + "  •  "
+                                + (selected-sandbox.is-ephemeral ? "Éphémère" : "Persistante");
+                            font-size: 12px;
+                            color: Theme.text-secondary;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        if selected-sandbox.is-running: ActionButton {
+                            label: "Terminal";
+                            icon-name: "terminal";
+                            variant: "primary";
+                            clicked => { root.open-terminal(selected-sandbox.id); }
+                        }
+                        if selected-sandbox.is-running && selected-sandbox.is-wayland: ActionButton {
+                            label: "Fenêtre Wayland";
+                            icon-name: "desktop";
+                            variant: "secondary";
+                            clicked => { root.open-wayland-terminal(selected-sandbox.id); }
+                        }
+                        if selected-sandbox.has-exchange: ActionButton {
+                            label: "Échange";
+                            icon-name: "folder";
+                            variant: "secondary";
+                            clicked => { root.open-exchange(selected-sandbox.id); }
+                        }
+                        if selected-sandbox.is-running: ActionButton {
+                            label: "Arrêter";
+                            icon-name: "stop";
+                            variant: "danger";
+                            clicked => { root.stop-sandbox(selected-sandbox.id); }
+                        }
+                        if selected-sandbox.is-stopped: ActionButton {
+                            label: "Redémarrer";
+                            icon-name: "play";
+                            variant: "primary";
+                            clicked => { root.start-sandbox(selected-sandbox.id); }
+                        }
+                        if selected-sandbox.is-stopped || selected-sandbox.status-code == 5: ActionButton {
+                            label: "Supprimer";
+                            icon-name: "trash";
+                            variant: "danger";
+                            clicked => { root.destroy-sandbox(selected-sandbox.id); }
+                        }
+                    }
+                }
+
+                // Bannière de préparation / build image
+                if selected-sandbox.is-preparing: Rectangle {
+                    height: 46px;
+                    border-radius: Theme.radius-sm;
+                    background: Theme.warning-soft;
+                    border-width: 1px;
+                    border-color: Theme.warning;
+
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 10px;
+                        Text {
+                            text: selected-sandbox.build-step != "" ? selected-sandbox.build-step : build-step-message;
+                            font-size: 13px;
+                            font-weight: 600;
+                            color: Theme.warning;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                // Métriques temps réel
+                HorizontalLayout {
+                    spacing: 12px;
+                    MetricBar {
+                        horizontal-stretch: 1;
+                        label: "CPU";
+                        value-text: selected-sandbox.cpu-text;
+                        ratio: selected-sandbox.cpu-ratio;
+                        bar-color: Theme.accent;
+                    }
+                    MetricBar {
+                        horizontal-stretch: 1;
+                        label: "Mémoire RAM";
+                        value-text: selected-sandbox.mem-text;
+                        ratio: selected-sandbox.mem-ratio;
+                        bar-color: Theme.success;
+                    }
+                    Rectangle {
+                        width: 130px;
+                        height: 62px;
+                        border-radius: Theme.radius-md;
+                        background: Theme.bg-elevated;
+                        border-width: 1px;
+                        border-color: Theme.border-subtle;
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 4px;
+                            Text {
+                                text: "Processus (PIDs)";
+                                font-size: 11px;
+                                color: Theme.text-secondary;
+                            }
+                            Text {
+                                text: selected-sandbox.pids-text;
+                                font-size: 16px;
+                                font-weight: 700;
+                                color: Theme.text-primary;
+                            }
+                        }
+                    }
+                }
+
+                // Commande rapide directe
+                HorizontalLayout {
+                    spacing: 8px;
+                    LineEdit {
+                        horizontal-stretch: 1;
+                        enabled: selected-sandbox.is-running;
+                        placeholder-text: "Exécuter une commande rapide (ex: sudo apt update && sudo apt install -y htop, ou git clone ...)";
+                        text: quick-cmd-input;
+                        edited(val) => { quick-cmd-input = val; }
+                        accepted(val) => {
+                            if val != "" && selected-sandbox.is-running {
+                                root.run-quick-cmd(selected-sandbox.id, val);
+                                quick-cmd-input = "";
+                            }
+                        }
+                    }
+                    ActionButton {
+                        label: "Exécuter";
+                        icon-name: "play";
+                        variant: "secondary";
+                        enabled: selected-sandbox.is-running && quick-cmd-input != "";
+                        clicked => {
+                            root.run-quick-cmd(selected-sandbox.id, quick-cmd-input);
+                            quick-cmd-input = "";
+                        }
+                    }
+                }
+
+                // Journal d'événements
+                Rectangle {
+                    vertical-stretch: 1;
+                    border-radius: Theme.radius-md;
+                    background: Theme.bg-surface;
+                    border-width: 1px;
+                    border-color: Theme.border-subtle;
+                    animate background, border-color { duration: Theme.anim-normal; }
+
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 8px;
+
+                        HorizontalLayout {
+                            Text {
+                                text: "Journal & sortie";
+                                font-size: 12px;
+                                font-weight: 700;
+                                color: Theme.text-secondary;
+                                horizontal-stretch: 1;
+                                vertical-alignment: center;
+                            }
+                            ActionButton {
+                                label: "Effacer";
+                                variant: "ghost";
+                                clicked => { root.clear-logs(selected-sandbox.id); }
+                            }
+                        }
+
+                        ScrollView {
+                            vertical-stretch: 1;
+                            VerticalLayout {
+                                spacing: 4px;
+                                alignment: start;
+                                for line in logs: HorizontalLayout {
+                                    spacing: 8px;
+                                    Text {
+                                        text: line.timestamp;
+                                        font-family: "monospace";
+                                        font-size: 11px;
+                                        color: Theme.text-muted;
+                                    }
+                                    Text {
+                                        text: line.message;
+                                        font-family: "monospace";
+                                        font-size: 12px;
+                                        wrap: word-wrap;
+                                        horizontal-stretch: 1;
+                                        color: {
+                                            if line.level == 1 { Theme.success }
+                                            else if line.level == 2 { Theme.warning }
+                                            else if line.level == 3 { Theme.danger }
+                                            else if line.level == 0 { Theme.accent }
+                                            else { Theme.text-primary }
+                                        };
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

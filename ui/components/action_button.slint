@@ -1,0 +1,72 @@
+import { Theme } from "../theme.slint";
+import { SdbxIcon } from "icon.slint";
+
+export component ActionButton inherits Rectangle {
+    in property <string> label: "";
+    in property <string> icon-name: "";
+    in property <string> variant: "primary"; // primary | secondary | ghost | danger
+    in property <bool> enabled: true;
+    callback clicked();
+
+    height: 38px;
+    border-radius: Theme.radius-sm;
+    opacity: enabled ? (touch.pressed ? 0.88 : 1.0) : 0.45;
+
+    background: {
+        if variant == "primary" {
+            touch.has-hover && enabled ? Theme.accent-hover : Theme.accent
+        } else if variant == "danger" {
+            touch.has-hover && enabled ? Theme.danger : Theme.danger-soft
+        } else if variant == "ghost" {
+            touch.has-hover && enabled ? Theme.bg-elevated : transparent
+        } else {
+            touch.has-hover && enabled ? Theme.bg-hover : Theme.bg-elevated
+        }
+    };
+
+    border-width: variant == "secondary" ? 1px : 0px;
+    border-color: Theme.border-subtle;
+
+    animate background, opacity, border-color { duration: Theme.anim-fast; easing: ease-out; }
+
+    property <color> fg: {
+        if variant == "primary" {
+            #FFFFFF
+        } else if variant == "danger" {
+            touch.has-hover && enabled ? #FFFFFF : Theme.danger
+        } else {
+            Theme.text-primary
+        }
+    };
+
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 8px;
+        alignment: center;
+
+        if icon-name != "": VerticalLayout {
+            alignment: center;
+            SdbxIcon {
+                name: icon-name;
+                icon-color: fg;
+                size: 16px;
+            }
+        }
+
+        if label != "": Text {
+            text: label;
+            color: fg;
+            font-size: 13px;
+            font-weight: 600;
+            vertical-alignment: center;
+            animate color { duration: Theme.anim-fast; }
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}

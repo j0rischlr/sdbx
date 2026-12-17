@@ -1,0 +1,305 @@
+import { Theme } from "../theme.slint";
+import { PreflightStatusUi } from "../types.slint";
+import { SdbxIcon } from "../components/icon.slint";
+import { ActionButton } from "../components/action_button.slint";
+
+component PillTag inherits Rectangle {
+    in property <string> label;
+    height: 26px;
+    border-radius: 13px;
+    background: Theme.bg-elevated;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    animate background, border-color { duration: Theme.anim-normal; }
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        Text {
+            text: label;
+            font-size: 12px;
+            font-weight: 500;
+            color: Theme.text-secondary;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component HomeView inherits Rectangle {
+    in property <PreflightStatusUi> preflight;
+    in property <int> sandbox-count: 0;
+
+    callback quick-launch();
+    callback open-quick-config();
+    callback open-dashboard();
+    callback recheck-preflight();
+
+    background: transparent;
+
+    VerticalLayout {
+        padding: 28px;
+        spacing: 22px;
+        alignment: start;
+
+        // Bannière préflight si moteur absent ou incomplet
+        if !preflight.core-ready: Rectangle {
+            border-radius: Theme.radius-md;
+            background: Theme.warning-soft;
+            border-width: 1px;
+            border-color: Theme.warning;
+
+            HorizontalLayout {
+                padding: 16px;
+                spacing: 16px;
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 6px;
+                    Text {
+                        text: "Prérequis système requis";
+                        font-size: 14px;
+                        font-weight: 700;
+                        color: Theme.warning;
+                    }
+                    Text {
+                        text: preflight.summary;
+                        font-size: 13px;
+                        color: Theme.text-primary;
+                        wrap: word-wrap;
+                    }
+                    if preflight.install-hint != "": Rectangle {
+                        height: 30px;
+                        border-radius: 6px;
+                        background: Theme.bg-canvas;
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            Text {
+                                text: preflight.install-hint;
+                                font-family: "monospace";
+                                font-size: 12px;
+                                color: Theme.text-primary;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    ActionButton {
+                        label: "Revérifier";
+                        icon-name: "refresh";
+                        variant: "secondary";
+                        clicked => { root.recheck-preflight(); }
+                    }
+                }
+            }
+        }
+
+        // Titre d'accueil
+        VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: "Isoler. Tester. Nettoyer.";
+                font-size: 26px;
+                font-weight: 800;
+                color: Theme.text-primary;
+                animate color { duration: Theme.anim-normal; }
+            }
+            Text {
+                text: "Lancez une sandbox jetable ou configurée à la volée pour installer des paquets, exécuter des scripts ou cloner des dépôts sans toucher à votre machine hôte.";
+                font-size: 14px;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+                animate color { duration: Theme.anim-normal; }
+            }
+        }
+
+        // Hero Split : 2 cartes côte à côte
+        HorizontalLayout {
+            spacing: 20px;
+
+            // Carte 1 : Lancement rapide préconfiguré
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: Theme.radius-lg;
+                background: Theme.bg-surface;
+                border-width: 1.5px;
+                border-color: quick-hover.has-hover ? Theme.accent : Theme.border-subtle;
+
+                animate background, border-color { duration: Theme.anim-normal; }
+
+                quick-hover := TouchArea {
+                    // Passive hover tracking only; button triggers launch
+                }
+
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 18px;
+
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Rectangle {
+                            width: 42px;
+                            height: 42px;
+                            border-radius: 11px;
+                            background: Theme.accent-soft;
+                            SdbxIcon {
+                                name: "bolt";
+                                icon-color: Theme.accent;
+                                size: 22px;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            Text {
+                                text: "Lancement rapide";
+                                font-size: 18px;
+                                font-weight: 700;
+                                color: Theme.text-primary;
+                            }
+                            Text {
+                                text: "Profil préconfiguré · Dev & Apps (Ubuntu 24.04)";
+                                font-size: 12px;
+                                color: Theme.text-secondary;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: "Démarre immédiatement un environnement isolé complet avec git, python3, build-essential, curl et sudo, et attache votre terminal système.";
+                        font-size: 13px;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        PillTag { label: "Réseau ON"; }
+                        PillTag { label: "Mode CLI"; }
+                        PillTag { label: "Éphémère"; }
+                        PillTag { label: "2 Go / 2 CPU"; }
+                    }
+
+                    Rectangle { vertical-stretch: 1; }
+
+                    ActionButton {
+                        label: "Lancer maintenant";
+                        icon-name: "play";
+                        variant: "primary";
+                        enabled: preflight.core-ready;
+                        clicked => { root.quick-launch(); }
+                    }
+                }
+            }
+
+            // Carte 2 : Paramétrage rapide
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: Theme.radius-lg;
+                background: Theme.bg-surface;
+                border-width: 1px;
+                border-color: cfg-hover.has-hover ? Theme.border-strong : Theme.border-subtle;
+
+                animate background, border-color { duration: Theme.anim-normal; }
+
+                cfg-hover := TouchArea {}
+
+                VerticalLayout {
+                    padding: 24px;
+                    spacing: 18px;
+
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Rectangle {
+                            width: 42px;
+                            height: 42px;
+                            border-radius: 11px;
+                            background: Theme.bg-elevated;
+                            SdbxIcon {
+                                name: "sliders";
+                                icon-color: Theme.text-primary;
+                                size: 20px;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 2px;
+                            Text {
+                                text: "Configurer rapidement";
+                                font-size: 18px;
+                                font-weight: 700;
+                                color: Theme.text-primary;
+                            }
+                            Text {
+                                text: "Adaptez l'isolation à votre besoin";
+                                font-size: 12px;
+                                color: Theme.text-secondary;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: "Choisissez en quelques secondes : accès réseau ON ou hors-ligne strict, bureau graphique Wayland imbriqué ou CLI, dossier d'échange hôte et conservation.";
+                        font-size: 13px;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        PillTag { label: "Réseau ON / OFF"; }
+                        PillTag { label: "Wayland / CLI"; }
+                        PillTag { label: "Échange hôte"; }
+                    }
+
+                    Rectangle { vertical-stretch: 1; }
+
+                    ActionButton {
+                        label: "Paramétrer →";
+                        icon-name: "sliders";
+                        variant: "secondary";
+                        clicked => { root.open-quick-config(); }
+                    }
+                }
+            }
+        }
+
+        // Accès rapide si des sandboxes existent déjà
+        if sandbox-count > 0: Rectangle {
+            height: 54px;
+            border-radius: Theme.radius-md;
+            background: Theme.bg-surface;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+
+            HorizontalLayout {
+                padding-left: 18px;
+                padding-right: 14px;
+                spacing: 12px;
+
+                Text {
+                    text: sandbox-count == 1
+                        ? "1 sandbox active ou conservée en cours de gestion."
+                        : sandbox-count + " sandboxes actives ou conservées.";
+                    font-size: 13px;
+                    font-weight: 500;
+                    color: Theme.text-primary;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    ActionButton {
+                        label: "Ouvrir le tableau de bord";
+                        variant: "ghost";
+                        clicked => { root.open-dashboard(); }
+                    }
+                }
+            }
+        }
+    }
+}
