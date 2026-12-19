@@ -109,11 +109,13 @@ export component AppWindow inherits Window {
                 // Pastille état moteur
                 VerticalLayout {
                     alignment: center;
+                    horizontal-stretch: 0;
                     Rectangle {
                         height: 28px;
+                        width: pill-layout.preferred-width;
                         border-radius: 14px;
                         background: preflight.core-ready ? Theme.success-soft : Theme.warning-soft;
-                        HorizontalLayout {
+                        pill-layout := HorizontalLayout {
                             padding-left: 10px;
                             padding-right: 12px;
                             spacing: 6px;

@@ -526,6 +526,10 @@ fn summary_to_ui(s: &SandboxInstance, selected: bool) -> SandboxSummaryUi {
             s.stats.memory_used_mb, mem_limit
         )),
         pids_text: SharedString::from(format!("{}", s.stats.pids)),
+        disk_text: SharedString::from(match s.config.resources.disk_gb {
+            Some(gb) => format!("{gb} Go"),
+            None => "Auto".to_string(),
+        }),
         build_step: SharedString::from(s.build_step.as_deref().unwrap_or("")),
         selected,
     }

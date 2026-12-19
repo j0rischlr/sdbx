@@ -255,12 +255,14 @@ export component DashboardView inherits Rectangle {
                             }
                             VerticalLayout {
                                 alignment: center;
+                                horizontal-stretch: 0;
                                 StatusBadge {
                                     label: selected-sandbox.status-label;
                                     status-code: selected-sandbox.status-code;
                                     pulsing: selected-sandbox.is-pulsing;
                                 }
                             }
+                            Rectangle { horizontal-stretch: 1; }
                         }
                         Text {
                             text: (selected-sandbox.preset-name != "" ? selected-sandbox.preset-name + "  •  " : "")
@@ -337,60 +339,113 @@ export component DashboardView inherits Rectangle {
                     }
                 }
 
-                // Métriques temps réel
+                // Métriques temps réel (grille 2x2 strictement alignée)
                 HorizontalLayout {
                     spacing: 12px;
-                    MetricBar {
+
+                    // Colonne gauche : CPU + Processus (PIDs)
+                    VerticalLayout {
                         horizontal-stretch: 1;
-                        label: "CPU";
-                        value-text: selected-sandbox.cpu-text;
-                        ratio: selected-sandbox.cpu-ratio;
-                        bar-color: Theme.accent;
-                    }
-                    MetricBar {
-                        horizontal-stretch: 1;
-                        label: "Mémoire RAM";
-                        value-text: selected-sandbox.mem-text;
-                        ratio: selected-sandbox.mem-ratio;
-                        bar-color: Theme.success;
-                    }
-                    Rectangle {
-                        width: 140px;
-                        height: 68px;
-                        border-radius: Theme.radius-md;
-                        background: Theme.bg-elevated;
-                        border-width: 1px;
-                        border-color: Theme.border-subtle;
-                        VerticalLayout {
-                            padding: 12px;
-                            spacing: 6px;
-                            alignment: center;
-                            HorizontalLayout {
-                                spacing: 6px;
-                                VerticalLayout {
-                                    alignment: center;
-                                    Rectangle {
-                                        width: 7px;
-                                        height: 7px;
-                                        border-radius: 4px;
-                                        background: selected-sandbox.is-running ? Theme.accent : Theme.text-muted;
-                                        opacity: selected-sandbox.is-running
-                                            ? (0.55 + 0.45 * sin(animation-tick() / 1100ms * 360deg))
-                                            : 0.4;
+                        preferred-width: 0px;
+                        spacing: 12px;
+
+                        MetricBar {
+                            height: 68px;
+                            label: "CPU";
+                            value-text: selected-sandbox.cpu-text;
+                            ratio: selected-sandbox.cpu-ratio;
+                            bar-color: Theme.accent;
+                        }
+
+                        Rectangle {
+                            height: 68px;
+                            border-radius: Theme.radius-md;
+                            background: Theme.bg-elevated;
+                            border-width: 1px;
+                            border-color: Theme.border-subtle;
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 4px;
+                                alignment: center;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 7px;
+                                            height: 7px;
+                                            border-radius: 4px;
+                                            background: selected-sandbox.is-running ? Theme.accent : Theme.text-muted;
+                                            opacity: selected-sandbox.is-running
+                                                ? (0.55 + 0.45 * sin(animation-tick() / 1100ms * 360deg))
+                                                : 0.4;
+                                        }
+                                    }
+                                    Text {
+                                        text: "Processus (PIDs)";
+                                        font-size: 11px;
+                                        color: Theme.text-secondary;
+                                        vertical-alignment: center;
                                     }
                                 }
                                 Text {
-                                    text: "Processus (PIDs)";
-                                    font-size: 11px;
-                                    color: Theme.text-secondary;
-                                    vertical-alignment: center;
+                                    text: selected-sandbox.pids-text;
+                                    font-size: 18px;
+                                    font-weight: 700;
+                                    color: Theme.text-primary;
                                 }
                             }
-                            Text {
-                                text: selected-sandbox.pids-text;
-                                font-size: 18px;
-                                font-weight: 700;
-                                color: Theme.text-primary;
+                        }
+                    }
+
+                    // Colonne droite : Mémoire RAM + Disque virtuel
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        preferred-width: 0px;
+                        spacing: 12px;
+
+                        MetricBar {
+                            height: 68px;
+                            label: "Mémoire RAM";
+                            value-text: selected-sandbox.mem-text;
+                            ratio: selected-sandbox.mem-ratio;
+                            bar-color: Theme.success;
+                        }
+
+                        Rectangle {
+                            height: 68px;
+                            border-radius: Theme.radius-md;
+                            background: Theme.bg-elevated;
+                            border-width: 1px;
+                            border-color: Theme.border-subtle;
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 4px;
+                                alignment: center;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 7px;
+                                            height: 7px;
+                                            border-radius: 4px;
+                                            background: Theme.accent;
+                                        }
+                                    }
+                                    Text {
+                                        text: "Disque virtuel";
+                                        font-size: 11px;
+                                        color: Theme.text-secondary;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                Text {
+                                    text: selected-sandbox.disk-text != "" ? selected-sandbox.disk-text : "Auto";
+                                    font-size: 18px;
+                                    font-weight: 700;
+                                    color: Theme.text-primary;
+                                }
                             }
                         }
                     }
