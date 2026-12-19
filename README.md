@@ -1,3 +1,6 @@
+<img width="1040" height="700" alt="image" src="https://github.com/user-attachments/assets/c3ad020d-eb07-4d3c-9fc5-ab2c703fd0d5" />
+
+
 # sdbx
 
 Application desktop Linux écrite en **Rust** et **Slint** permettant de créer et gérer à la volée des sandboxes isolées pour tester des applications, exécuter des scripts ou cloner des dépôts Git sans compromettre la machine hôte.
