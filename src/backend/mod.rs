@@ -7,7 +7,7 @@ use std::pin::Pin;
 use tokio::sync::mpsc;
 
 use crate::error::SdbxError;
-use crate::model::{DisplayMode, LifecycleMode, SandboxConfig, SandboxStats};
+use crate::model::{DisplayMode, LifecycleMode, SandboxConfig, SandboxPreset, SandboxStats};
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -27,6 +27,7 @@ pub struct ManagedContainerInfo {
     pub id: String,
     pub container_id: String,
     pub name: String,
+    pub preset: SandboxPreset,
     pub running: bool,
     pub network_enabled: bool,
     pub display_mode: DisplayMode,
@@ -38,11 +39,13 @@ pub trait SandboxBackend: Send + Sync {
     #[allow(dead_code)]
     fn kind(&self) -> &'static str;
 
+    #[allow(dead_code)]
     fn image_exists<'a>(&'a self, image_tag: &'a str) -> BoxFuture<'a, Result<bool, SdbxError>>;
 
     fn ensure_image<'a>(
         &'a self,
         image_tag: &'a str,
+        image_label: &'a str,
         containerfile_content: &'a str,
         uid: u32,
         gid: u32,

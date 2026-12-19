@@ -1,0 +1,256 @@
+import { Theme } from "../theme.slint";
+import { PreflightStatusUi, PresetInfoUi } from "../types.slint";
+import { SdbxIcon } from "icon.slint";
+import { ActionButton } from "action_button.slint";
+import { DistroDropdown } from "distro_selector.slint";
+
+component ModalPill inherits Rectangle {
+    in property <string> label;
+    height: 24px;
+    border-radius: 12px;
+    background: Theme.bg-elevated;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        Text {
+            text: label;
+            font-size: 11px;
+            font-weight: 600;
+            color: Theme.text-secondary;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component NewSandboxModal inherits Rectangle {
+    in property <PreflightStatusUi> preflight;
+    in property <[PresetInfoUi]> presets: [];
+    in-out property <int> quick-preset-idx: 0;
+
+    callback close-requested();
+    callback quick-launch(int);
+    callback quick-preset-changed(int);
+    callback open-full-config();
+
+    background: #00000088;
+
+    // Clic sur l'arrière-plan pour fermer la modale
+    TouchArea {
+        clicked => { root.close-requested(); }
+    }
+
+    // Carte modale centrée
+    dialog := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(parent.width - 32px, 500px);
+        height: content-layout.preferred-height;
+        border-radius: Theme.radius-lg;
+        background: Theme.bg-surface;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        drop-shadow-blur: 28px;
+        drop-shadow-offset-y: 12px;
+        drop-shadow-color: #00000080;
+
+        // Absorbe les clics à l'intérieur de la carte pour éviter de fermer la modale
+        TouchArea {}
+
+        content-layout := VerticalLayout {
+            padding: 22px;
+            spacing: 16px;
+
+            // En-tête
+            HorizontalLayout {
+                spacing: 12px;
+                Text {
+                    text: "Nouvelle sandbox";
+                    font-size: 19px;
+                    font-weight: 800;
+                    color: Theme.text-primary;
+                    horizontal-stretch: 1;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: 8px;
+                    background: close-touch.has-hover ? Theme.bg-elevated : transparent;
+                    animate background { duration: Theme.anim-fast; }
+
+                    SdbxIcon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        name: "close";
+                        icon-color: Theme.text-secondary;
+                        size: 16px;
+                    }
+
+                    close-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close-requested(); }
+                    }
+                }
+            }
+
+            // Bloc 1 : Lancement rapide (hors-ligne, CLI, éphémère)
+            Rectangle {
+                border-radius: Theme.radius-md;
+                background: Theme.bg-canvas;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Rectangle {
+                            width: 34px;
+                            height: 34px;
+                            border-radius: 9px;
+                            background: Theme.accent-soft;
+                            SdbxIcon {
+                                name: "bolt";
+                                icon-color: Theme.accent;
+                                size: 18px;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            Text {
+                                text: "Lancement rapide";
+                                font-size: 15px;
+                                font-weight: 700;
+                                color: Theme.text-primary;
+                            }
+                            Text {
+                                text: "Isolée hors-ligne avec terminal CLI";
+                                font-size: 11px;
+                                color: Theme.text-secondary;
+                            }
+                        }
+                    }
+
+                    DistroDropdown {
+                        presets: root.presets;
+                        selected-index <=> root.quick-preset-idx;
+                        selected(idx) => { root.quick-preset-changed(idx); }
+                    }
+
+                    Text {
+                        text: presets.length > 0 && quick-preset-idx >= 0 && quick-preset-idx < presets.length
+                            ? presets[quick-preset-idx].description
+                            : "Démarre immédiatement un environnement isolé complet avec git, python3, curl, sudo et foot.";
+                        font-size: 12px;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        ModalPill { label: "Réseau OFF"; }
+                        ModalPill { label: "Terminal CLI"; }
+                        ModalPill { label: "Éphémère"; }
+                        ModalPill {
+                            label: presets.length > 0 && quick-preset-idx >= 0 && quick-preset-idx < presets.length && presets[quick-preset-idx].cached
+                                ? "En cache"
+                                : "1er build";
+                        }
+                    }
+
+                    ActionButton {
+                        label: "Lancer maintenant";
+                        icon-name: "play";
+                        variant: "primary";
+                        enabled: preflight.core-ready;
+                        clicked => { root.quick-launch(root.quick-preset-idx); }
+                    }
+                }
+            }
+
+            // Séparateur "ou"
+            HorizontalLayout {
+                spacing: 10px;
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.border-subtle;
+                    }
+                }
+                Text {
+                    text: "ou";
+                    font-size: 12px;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.border-subtle;
+                    }
+                }
+            }
+
+            // Bloc 2 : Paramétrage complet
+            Rectangle {
+                border-radius: Theme.radius-md;
+                background: Theme.bg-canvas;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Rectangle {
+                            width: 34px;
+                            height: 34px;
+                            border-radius: 9px;
+                            background: Theme.bg-elevated;
+                            SdbxIcon {
+                                name: "sliders";
+                                icon-color: Theme.text-primary;
+                                size: 17px;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            Text {
+                                text: "Paramétrage complet";
+                                font-size: 15px;
+                                font-weight: 700;
+                                color: Theme.text-primary;
+                            }
+                            Text {
+                                text: "Réseau ON/OFF, Wayland ou CLI, dossier d'échange, CPU/RAM, persistance et dépôt Git.";
+                                font-size: 11px;
+                                color: Theme.text-secondary;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    ActionButton {
+                        label: "Paramétrage complet →";
+                        icon-name: "sliders";
+                        variant: "secondary";
+                        clicked => { root.open-full-config(); }
+                    }
+                }
+            }
+        }
+    }
+}

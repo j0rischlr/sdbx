@@ -112,6 +112,10 @@ impl WaylandSession {
         ))
     }
 
+    pub fn is_alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+
     pub async fn set_container_id(&self, container_id: &str) -> Result<(), SdbxError> {
         tokio::fs::write(&self.container_id_file, container_id).await?;
         Ok(())

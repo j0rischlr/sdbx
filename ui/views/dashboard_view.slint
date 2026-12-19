@@ -1,18 +1,27 @@
 import { LineEdit, ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { LogLineUi, SandboxSummaryUi } from "../types.slint";
+import { LogLineUi, PreflightStatusUi, PresetInfoUi, QuickConfigUi, SandboxSummaryUi } from "../types.slint";
+import { QuickConfigView } from "quick_config_view.slint";
 import { SdbxIcon } from "../components/icon.slint";
 import { ActionButton } from "../components/action_button.slint";
 import { StatusBadge } from "../components/status_badge.slint";
 import { MetricBar } from "../components/metric_bar.slint";
 
 export component DashboardView inherits Rectangle {
+    in property <PreflightStatusUi> preflight;
+    in property <[PresetInfoUi]> presets: [];
+    in-out property <QuickConfigUi> quick-config;
+    in property <bool> show-config: false;
     in property <[SandboxSummaryUi]> sandboxes: [];
     in property <SandboxSummaryUi> selected-sandbox;
     in property <[LogLineUi]> logs: [];
     in property <string> build-step-message: "";
 
     callback new-sandbox-clicked();
+    callback recheck-preflight();
+    callback close-config();
+    callback pick-exchange-folder();
+    callback custom-launch(QuickConfigUi);
     callback select-sandbox(string);
     callback open-terminal(string);
     callback open-wayland-terminal(string);
@@ -30,7 +39,7 @@ export component DashboardView inherits Rectangle {
     HorizontalLayout {
         // Colonne gauche : liste des sandboxes
         Rectangle {
-            width: 245px;
+            width: 225px;
             background: Theme.bg-surface;
             border-width: 1px;
             border-color: Theme.border-subtle;
@@ -83,11 +92,13 @@ export component DashboardView inherits Rectangle {
                                         overflow: elide;
                                     }
                                     Text {
-                                        text: (sb.is-wayland ? "Wayland" : "CLI")
+                                        text: (sb.preset-name != "" ? sb.preset-name + " · " : "")
+                                            + (sb.is-wayland ? "Wayland" : "CLI")
                                             + " · "
                                             + (sb.network-enabled ? "Net ON" : "Net OFF");
                                         font-size: 11px;
                                         color: Theme.text-secondary;
+                                        overflow: elide;
                                     }
                                 }
 
@@ -117,32 +128,116 @@ export component DashboardView inherits Rectangle {
             }
         }
 
-        // Zone principale droite : détail de la sandbox sélectionnée
+        // Zone principale droite : configuration avancée ou détail de la sandbox sélectionnée
         Rectangle {
             horizontal-stretch: 1;
             background: transparent;
 
-            if sandboxes.length == 0: VerticalLayout {
-                alignment: center;
-                spacing: 14px;
-                Text {
-                    text: "Prêt à isoler un environnement";
-                    font-size: 20px;
-                    font-weight: 700;
-                    color: Theme.text-primary;
-                    horizontal-alignment: center;
-                }
-                Text {
-                    text: "Créez une sandbox éphémère ou configurée depuis l'accueil.";
-                    font-size: 13px;
-                    color: Theme.text-secondary;
-                    horizontal-alignment: center;
-                }
+            if show-config: QuickConfigView {
+                width: parent.width;
+                height: parent.height;
+                config <=> root.quick-config;
+                preflight: root.preflight;
+                presets: root.presets;
+
+                back-clicked => { root.close-config(); }
+                pick-exchange-folder => { root.pick-exchange-folder(); }
+                launch-clicked(cfg) => { root.custom-launch(cfg); }
             }
 
-            if sandboxes.length > 0: VerticalLayout {
+            if !show-config: VerticalLayout {
+                width: parent.width;
+                height: parent.height;
                 padding: 22px;
                 spacing: 16px;
+
+                // Bannière préflight si moteur absent ou incomplet
+                if !preflight.core-ready: Rectangle {
+                    border-radius: Theme.radius-md;
+                    background: Theme.warning-soft;
+                    border-width: 1px;
+                    border-color: Theme.warning;
+
+                    HorizontalLayout {
+                        padding: 16px;
+                        spacing: 16px;
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 6px;
+                            Text {
+                                text: "Prérequis système requis";
+                                font-size: 14px;
+                                font-weight: 700;
+                                color: Theme.warning;
+                            }
+                            Text {
+                                text: preflight.summary;
+                                font-size: 13px;
+                                color: Theme.text-primary;
+                                wrap: word-wrap;
+                            }
+                            if preflight.install-hint != "": Rectangle {
+                                height: 30px;
+                                border-radius: 6px;
+                                background: Theme.bg-canvas;
+                                HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    Text {
+                                        text: preflight.install-hint;
+                                        font-family: "monospace";
+                                        font-size: 12px;
+                                        color: Theme.text-primary;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            ActionButton {
+                                label: "Revérifier";
+                                icon-name: "refresh";
+                                variant: "secondary";
+                                clicked => { root.recheck-preflight(); }
+                            }
+                        }
+                    }
+                }
+
+                if sandboxes.length == 0: VerticalLayout {
+                    vertical-stretch: 1;
+                    alignment: center;
+                    spacing: 14px;
+                    Text {
+                        text: "Prêt à isoler un environnement";
+                        font-size: 20px;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: "Lancez une sandbox rapide hors-ligne ou configurez un environnement sur mesure.";
+                        font-size: 13px;
+                        color: Theme.text-secondary;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        ActionButton {
+                            label: "+ Nouvelle sandbox";
+                            variant: "primary";
+                            clicked => { root.new-sandbox-clicked(); }
+                        }
+                    }
+                }
+
+                if sandboxes.length > 0: VerticalLayout {
+                    vertical-stretch: 1;
+                    spacing: 16px;
 
                 // En-tête sandbox + boutons d'action
                 HorizontalLayout {
@@ -168,7 +263,8 @@ export component DashboardView inherits Rectangle {
                             }
                         }
                         Text {
-                            text: (selected-sandbox.is-wayland ? "Bureau Wayland imbriqué" : "Terminal CLI")
+                            text: (selected-sandbox.preset-name != "" ? selected-sandbox.preset-name + "  •  " : "")
+                                + (selected-sandbox.is-wayland ? "Bureau Wayland imbriqué" : "Terminal CLI")
                                 + "  •  "
                                 + (selected-sandbox.network-enabled ? "Réseau ON" : "Hors-ligne strict")
                                 + "  •  "
@@ -259,23 +355,40 @@ export component DashboardView inherits Rectangle {
                         bar-color: Theme.success;
                     }
                     Rectangle {
-                        width: 130px;
-                        height: 62px;
+                        width: 140px;
+                        height: 68px;
                         border-radius: Theme.radius-md;
                         background: Theme.bg-elevated;
                         border-width: 1px;
                         border-color: Theme.border-subtle;
                         VerticalLayout {
                             padding: 12px;
-                            spacing: 4px;
-                            Text {
-                                text: "Processus (PIDs)";
-                                font-size: 11px;
-                                color: Theme.text-secondary;
+                            spacing: 6px;
+                            alignment: center;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 7px;
+                                        height: 7px;
+                                        border-radius: 4px;
+                                        background: selected-sandbox.is-running ? Theme.accent : Theme.text-muted;
+                                        opacity: selected-sandbox.is-running
+                                            ? (0.55 + 0.45 * sin(animation-tick() / 1100ms * 360deg))
+                                            : 0.4;
+                                    }
+                                }
+                                Text {
+                                    text: "Processus (PIDs)";
+                                    font-size: 11px;
+                                    color: Theme.text-secondary;
+                                    vertical-alignment: center;
+                                }
                             }
                             Text {
                                 text: selected-sandbox.pids-text;
-                                font-size: 16px;
+                                font-size: 18px;
                                 font-weight: 700;
                                 color: Theme.text-primary;
                             }
@@ -289,7 +402,17 @@ export component DashboardView inherits Rectangle {
                     LineEdit {
                         horizontal-stretch: 1;
                         enabled: selected-sandbox.is-running;
-                        placeholder-text: "Exécuter une commande rapide (ex: sudo apt update && sudo apt install -y htop, ou git clone ...)";
+                        placeholder-text: {
+                            if selected-sandbox.pkg-manager == "dnf" {
+                                "Exécuter une commande rapide (ex: sudo dnf install -y htop, ou git clone ...)"
+                            } else if selected-sandbox.pkg-manager == "pacman" {
+                                "Exécuter une commande rapide (ex: sudo pacman -S --noconfirm htop, ou git clone ...)"
+                            } else if selected-sandbox.pkg-manager == "apk" {
+                                "Exécuter une commande rapide (ex: sudo apk add htop, ou git clone ...)"
+                            } else {
+                                "Exécuter une commande rapide (ex: sudo apt update && sudo apt install -y htop, ou git clone ...)"
+                            }
+                        };
                         text: quick-cmd-input;
                         edited(val) => { quick-cmd-input = val; }
                         accepted(val) => {
@@ -371,6 +494,7 @@ export component DashboardView inherits Rectangle {
                             }
                         }
                     }
+                }
                 }
             }
         }

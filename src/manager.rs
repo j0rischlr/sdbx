@@ -16,8 +16,6 @@ use crate::preflight::{PreflightReport, run_preflight};
 use crate::terminal::{open_folder_on_host, open_host_terminal};
 use crate::wayland::WaylandSession;
 
-const CONTAINERFILE_UBUNTU_DEV: &str = include_str!("../assets/Containerfile.ubuntu-dev");
-
 #[derive(Debug, Clone)]
 #[allow(dead_code)]
 pub enum ToastLevel {
@@ -91,6 +89,7 @@ impl SandboxManager {
             }
             let mut cfg = SandboxConfig {
                 name: info.name,
+                preset: info.preset,
                 network_enabled: info.network_enabled,
                 display_mode: info.display_mode,
                 lifecycle: info.lifecycle,
@@ -160,7 +159,11 @@ impl SandboxManager {
         instance.build_step = Some("Vérification de l'image…".into());
         instance.push_log(
             LogLevel::Info,
-            format!("Initialisation de la sandbox `{}`…", config.name),
+            format!(
+                "Initialisation de la sandbox `{}` ({})…",
+                config.name,
+                config.preset.name()
+            ),
         );
 
         {
@@ -178,6 +181,8 @@ impl SandboxManager {
         let _ = self.events_tx.send(ManagerEvent::SandboxListChanged);
 
         let image_tag = config.preset.image_tag().to_string();
+        let image_label = config.preset.name();
+        let containerfile = config.preset.containerfile();
         let (uid, gid) = current_uid_gid();
         let (prog_tx, mut prog_rx) = mpsc::unbounded_channel::<BuildProgressEvent>();
 
@@ -215,7 +220,7 @@ impl SandboxManager {
 
         let ensure_res = self
             .backend
-            .ensure_image(&image_tag, CONTAINERFILE_UBUNTU_DEV, uid, gid, prog_tx)
+            .ensure_image(&image_tag, image_label, containerfile, uid, gid, prog_tx)
             .await;
         let _ = log_task.await;
 
@@ -223,6 +228,8 @@ impl SandboxManager {
             self.mark_error(&short_id, e.to_string()).await;
             return Err(e);
         }
+
+        let _ = self.refresh_preflight().await;
 
         self.update_status(&short_id, SandboxStatus::Starting, Some("Démarrage du conteneur…".into()))
             .await;
@@ -345,17 +352,49 @@ impl SandboxManager {
     }
 
     pub async fn open_wayland_terminal(&self, id: &str) -> Result<(), SdbxError> {
-        let cid = {
-            let entries = self.entries.read().await;
+        let (cid, display_mode, needs_restart) = {
+            let mut entries = self.entries.write().await;
             let entry = entries
-                .get(id)
+                .get_mut(id)
                 .ok_or_else(|| SdbxError::SandboxNotFound(id.into()))?;
-            entry
+            let cid = entry
                 .instance
                 .container_id
                 .clone()
-                .ok_or_else(|| SdbxError::SandboxNotFound(id.into()))?
+                .ok_or_else(|| SdbxError::SandboxNotFound(id.into()))?;
+            let display_mode = entry.instance.config.display_mode.clone();
+            let alive = entry.wayland.as_mut().is_some_and(|wl| wl.is_alive());
+            (cid, display_mode, !alive)
         };
+
+        if needs_restart
+            && let DisplayMode::WaylandDesktop { width, height } = display_mode
+        {
+            let old_wl = {
+                let mut entries = self.entries.write().await;
+                entries.get_mut(id).and_then(|e| e.wayland.take())
+            };
+            if let Some(mut wl) = old_wl {
+                wl.stop().await;
+            }
+
+            let session = WaylandSession::start(id, width, height).await?;
+            let _ = session.set_container_id(&cid).await;
+            {
+                let mut entries = self.entries.write().await;
+                if let Some(entry) = entries.get_mut(id) {
+                    entry.instance.wayland_socket_path = Some(session.socket_host_path.clone());
+                    entry.wayland = Some(session);
+                }
+            }
+            self.push_log(
+                id,
+                LogLevel::Info,
+                format!("Bureau Wayland relancé ({width}×{height})."),
+            )
+            .await;
+        }
+
         self.backend.exec_detached(&cid, &["foot".into()]).await?;
         self.push_log(id, LogLevel::Info, "Terminal `foot` ouvert dans le bureau Wayland.")
             .await;
@@ -659,13 +698,18 @@ mod tests {
 
         fn ensure_image<'a>(
             &'a self,
-            _image_tag: &'a str,
-            _containerfile_content: &'a str,
+            image_tag: &'a str,
+            _image_label: &'a str,
+            containerfile_content: &'a str,
             _uid: u32,
             _gid: u32,
             progress_tx: mpsc::UnboundedSender<BuildProgressEvent>,
         ) -> BoxFuture<'a, Result<(), SdbxError>> {
             Box::pin(async move {
+                self.calls.lock().unwrap().push(format!(
+                    "ensure:{image_tag}:len={}",
+                    containerfile_content.len()
+                ));
                 let _ = progress_tx.send(BuildProgressEvent::Step("Image prête".into()));
                 Ok(())
             })
@@ -789,5 +833,27 @@ mod tests {
         mgr.start_stopped_sandbox(&id).await.unwrap();
         let inst2 = mgr.get_instance(&id).await.unwrap();
         assert_eq!(inst2.status, SandboxStatus::Running);
+    }
+
+    #[tokio::test]
+    async fn launch_sandbox_uses_selected_preset_image_and_containerfile() {
+        use crate::model::SandboxPreset;
+        let backend = Arc::new(MockBackend::default());
+        let (tx, _rx) = mpsc::unbounded_channel();
+        let mgr = SandboxManager::new(backend.clone(), tx, None);
+
+        let cfg = SandboxConfig {
+            preset: SandboxPreset::FedoraDev,
+            ..Default::default()
+        };
+        mgr.launch_sandbox(cfg, false).await.unwrap();
+
+        let calls = backend.calls.lock().unwrap().clone();
+        let expected_prefix = format!(
+            "ensure:{}:len={}",
+            SandboxPreset::FedoraDev.image_tag(),
+            SandboxPreset::FedoraDev.containerfile().len()
+        );
+        assert!(calls.iter().any(|c| c == &expected_prefix));
     }
 }

@@ -39,14 +39,19 @@ export component SegmentedControl inherits Rectangle {
             horizontal-stretch: 1;
             background: transparent;
 
-            Text {
-                text: opt;
-                font-size: 13px;
-                font-weight: idx == selected-index ? 600 : 500;
-                color: idx == selected-index ? Theme.text-primary : Theme.text-secondary;
-                horizontal-alignment: center;
-                vertical-alignment: center;
-                animate color { duration: Theme.anim-fast; }
+            HorizontalLayout {
+                padding-left: 6px;
+                padding-right: 6px;
+                Text {
+                    text: opt;
+                    font-size: 13px;
+                    font-weight: idx == selected-index ? 600 : 500;
+                    color: idx == selected-index ? Theme.text-primary : Theme.text-secondary;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    animate color { duration: Theme.anim-fast; }
+                }
             }
 
             TouchArea {

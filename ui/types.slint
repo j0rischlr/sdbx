@@ -11,8 +11,21 @@ export struct PreflightStatusUi {
     summary: string,
 }
 
+export struct PresetInfoUi {
+    index: int,
+    id: string,
+    name: string,
+    short-name: string,
+    tagline: string,
+    description: string,
+    pkg-manager: string,
+    accent-color: color,
+    cached: bool,
+}
+
 export struct QuickConfigUi {
     name: string,
+    preset-idx: int,
     network-enabled: bool,
     display-mode: int,       // 0 = CLI, 1 = Desktop Wayland
     resolution-idx: int,     // 0 = 1280x800, 1 = 1600x900
@@ -22,6 +35,7 @@ export struct QuickConfigUi {
     exchange-read-only: bool,
     memory-idx: int,         // 0 = 1G, 1 = 2G, 2 = 4G, 3 = 8G
     cpu-idx: int,            // 0 = 1, 1 = 2, 2 = 4
+    disk-idx: int,           // 0 = Illimité, 1 = 5G, 2 = 10G, 3 = 20G, 4 = 50G
     enable-gpu: bool,
     git-url: string,
 }
@@ -29,6 +43,8 @@ export struct QuickConfigUi {
 export struct SandboxSummaryUi {
     id: string,
     name: string,
+    preset-name: string,
+    pkg-manager: string,
     status-code: int,        // 0=Preparing, 1=Starting, 2=Running, 3=Stopping, 4=Stopped, 5=Error
     status-label: string,
     is-pulsing: bool,

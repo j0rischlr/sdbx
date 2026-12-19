@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <clipPath id="squircle">
+      <rect x="8" y="8" width="112" height="112" rx="26" />
+    </clipPath>
+    <style>
+      .shutter {
+        fill: none;
+        stroke: #09090b;
+        /* Passe "infinite" à "1 forwards" pour qu'elle ne se joue qu'une fois à l'ouverture */
+        animation: closeSquare 1.8s cubic-bezier(0.76, 0, 0.24, 1) infinite;
+      }
+
+      .core {
+        fill: #f4f4f5;
+        transform-origin: 64px 64px;
+        animation: popCore 1.8s cubic-bezier(0.76, 0, 0.24, 1) infinite;
+      }
+
+      .brackets {
+        stroke: #a1a1aa;
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        fill: none;
+        transform-origin: 64px 64px;
+        animation: hideBrackets 1.8s cubic-bezier(0.76, 0, 0.24, 1) infinite;
+      }
+
+      @keyframes closeSquare {
+        0%, 15%   { stroke-width: 16px; }
+        55%, 80%  { stroke-width: 120px; }
+        100%      { stroke-width: 16px; }
+      }
+
+      @keyframes hideBrackets {
+        0%, 15%   { opacity: 1; transform: scale(1); }
+        45%, 85%  { opacity: 0; transform: scale(0.5); }
+        100%      { opacity: 1; transform: scale(1); }
+      }
+
+      @keyframes popCore {
+        0%, 50%   { opacity: 0; transform: scale(0); }
+        62%, 78%  { opacity: 1; transform: scale(1); }
+        90%, 100% { opacity: 0; transform: scale(0); }
+      }
+    </style>
+  </defs>
+
+  <g clip-path="url(#squircle)">
+    
+    <rect x="8" y="8" width="112" height="112" fill="#f4f4f5" />
+
+    
+    <g class="brackets">
+      <polyline points="54,56 46,64 54,72" />
+      <polyline points="74,56 82,64 74,72" />
+    </g>
+
+    
+    <rect class="shutter" x="8" y="8" width="112" height="112" rx="26" />
+
+    
+    <rect class="core" x="56" y="56" width="16" height="16" rx="4" />
+  </g>
+</svg>

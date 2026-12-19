@@ -177,4 +177,30 @@ export component SdbxIcon inherits Rectangle {
         commands: "M 21 12 A 9 9 0 1 1 18.36 5.64 L 21 8 M 21 3 L 21 8 L 16 8";
         animate stroke { duration: Theme.anim-normal; }
     }
+
+    // Chevron down
+    if name == "chevron-down": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 6 9 L 12 15 L 18 9";
+        animate stroke { duration: Theme.anim-normal; }
+    }
+
+    // Close (X)
+    if name == "close": Path {
+        width: parent.width;
+        height: parent.height;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        stroke: icon-color;
+        stroke-width: 2px;
+        fill: transparent;
+        commands: "M 6 6 L 18 18 M 18 6 L 6 18";
+        animate stroke { duration: Theme.anim-normal; }
+    }
 }

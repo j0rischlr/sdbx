@@ -1,8 +1,9 @@
+use std::collections::HashSet;
 use std::path::Path;
 
 use tokio::process::Command;
 
-use crate::model::DEFAULT_IMAGE_TAG;
+use crate::model::SandboxPreset;
 use crate::terminal::detect_host_terminal;
 
 #[derive(Debug, Clone, Default)]
@@ -15,6 +16,7 @@ pub struct PreflightReport {
     pub dri_available: bool,
     pub detected_terminal: Option<String>,
     pub base_image_cached: bool,
+    pub cached_presets: HashSet<SandboxPreset>,
 }
 
 impl PreflightReport {
@@ -83,11 +85,14 @@ pub async fn run_preflight() -> PreflightReport {
         }
 
         if let Ok(output) = Command::new("podman")
-            .args(["image", "exists", DEFAULT_IMAGE_TAG])
+            .args(["images", "--format", "{{.Repository}}:{{.Tag}}"])
             .output()
             .await
+            && output.status.success()
         {
-            report.base_image_cached = output.status.success();
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            report.cached_presets = parse_cached_presets(&stdout);
+            report.base_image_cached = report.cached_presets.contains(&SandboxPreset::UbuntuDev);
         }
     }
 
@@ -116,4 +121,39 @@ fn check_host_wayland_active() -> bool {
         return false;
     };
     Path::new(&runtime_dir).join(display).exists()
+}
+
+pub fn parse_cached_presets(podman_images_stdout: &str) -> HashSet<SandboxPreset> {
+    let present: HashSet<&str> = podman_images_stdout
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+
+    SandboxPreset::ALL
+        .iter()
+        .copied()
+        .filter(|p| present.contains(p.image_tag()))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_cached_presets_from_podman_images_output() {
+        let stdout = "\
+docker.io/library/ubuntu:24.04
+localhost/sdbx-ubuntu-dev:v1
+localhost/sdbx-alpine-dev:v1
+<none>:<none>
+";
+        let cached = parse_cached_presets(stdout);
+        assert!(cached.contains(&SandboxPreset::UbuntuDev));
+        assert!(cached.contains(&SandboxPreset::AlpineDev));
+        assert!(!cached.contains(&SandboxPreset::FedoraDev));
+        assert!(!cached.contains(&SandboxPreset::DebianDev));
+        assert!(!cached.contains(&SandboxPreset::ArchDev));
+    }
 }

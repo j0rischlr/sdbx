@@ -3,13 +3,15 @@ use std::path::{Path, PathBuf};
 use directories::ProjectDirs;
 use serde::{Deserialize, Serialize};
 
-use crate::model::SandboxConfig;
+use crate::model::{SandboxConfig, SandboxPreset};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppPreferences {
     pub dark_mode: bool,
     pub preferred_terminal: Option<String>,
     pub last_quick_config: Option<SandboxConfig>,
+    #[serde(default)]
+    pub default_quick_preset: SandboxPreset,
 }
 
 impl Default for AppPreferences {
@@ -18,6 +20,7 @@ impl Default for AppPreferences {
             dark_mode: true,
             preferred_terminal: None,
             last_quick_config: None,
+            default_quick_preset: SandboxPreset::UbuntuDev,
         }
     }
 }
@@ -55,17 +58,39 @@ mod tests {
         let mut prefs = AppPreferences {
             dark_mode: false,
             preferred_terminal: Some("kgx".into()),
-            last_quick_config: Some(SandboxConfig::default()),
+            last_quick_config: Some(SandboxConfig {
+                preset: SandboxPreset::ArchDev,
+                ..Default::default()
+            }),
+            default_quick_preset: SandboxPreset::AlpineDev,
         };
 
         save_preferences_to(&path, &prefs).unwrap();
         let loaded = load_preferences_from(&path);
         assert!(!loaded.dark_mode);
         assert_eq!(loaded.preferred_terminal.as_deref(), Some("kgx"));
-        assert!(loaded.last_quick_config.is_some());
+        assert_eq!(loaded.default_quick_preset, SandboxPreset::AlpineDev);
+        assert_eq!(
+            loaded.last_quick_config.as_ref().map(|c| c.preset),
+            Some(SandboxPreset::ArchDev)
+        );
 
         prefs.dark_mode = true;
         save_preferences_to(&path, &prefs).unwrap();
         assert!(load_preferences_from(&path).dark_mode);
+    }
+
+    #[test]
+    fn loads_legacy_preferences_without_default_quick_preset() {
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("legacy_prefs.json");
+        std::fs::write(
+            &path,
+            r#"{"dark_mode":false,"preferred_terminal":null,"last_quick_config":null}"#,
+        )
+        .unwrap();
+        let loaded = load_preferences_from(&path);
+        assert!(!loaded.dark_mode);
+        assert_eq!(loaded.default_quick_preset, SandboxPreset::UbuntuDev);
     }
 }

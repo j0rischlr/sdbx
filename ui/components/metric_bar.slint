@@ -6,49 +6,93 @@ export component MetricBar inherits Rectangle {
     in property <float> ratio: 0.0;
     in property <color> bar-color: Theme.accent;
 
-    height: 62px;
+    property <float> clamped-ratio: clamp(ratio, 0.0, 1.0);
+    property <color> dynamic-color: {
+        if clamped-ratio >= 0.85 {
+            Theme.danger
+        } else if clamped-ratio >= 0.65 {
+            Theme.warning
+        } else {
+            bar-color
+        }
+    };
+    property <float> shimmer-phase: mod(animation-tick() / 1600ms, 1.0);
+    property <float> pulse-phase: 0.55 + 0.45 * sin(animation-tick() / 900ms * 360deg);
+
+    height: 68px;
     border-radius: Theme.radius-md;
     background: Theme.bg-elevated;
     border-width: 1px;
-    border-color: Theme.border-subtle;
+    border-color: clamped-ratio >= 0.85 ? Theme.danger : Theme.border-subtle;
 
     animate background, border-color { duration: Theme.anim-normal; }
 
     VerticalLayout {
         padding: 12px;
-        spacing: 8px;
+        spacing: 10px;
+        alignment: center;
 
         HorizontalLayout {
+            spacing: 8px;
+
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 7px;
+                    height: 7px;
+                    border-radius: 4px;
+                    background: dynamic-color;
+                    opacity: clamped-ratio > 0.0 ? pulse-phase : 0.35;
+                    animate background { duration: 300ms; }
+                }
+            }
+
             Text {
                 text: label;
                 font-size: 12px;
                 font-weight: 500;
                 color: Theme.text-secondary;
                 horizontal-stretch: 1;
+                vertical-alignment: center;
             }
             Text {
                 text: value-text;
                 font-size: 12px;
                 font-weight: 700;
-                color: Theme.text-primary;
+                color: clamped-ratio >= 0.65 ? dynamic-color : Theme.text-primary;
+                vertical-alignment: center;
+                animate color { duration: 300ms; }
             }
         }
 
-        Rectangle {
-            height: 7px;
-            border-radius: 4px;
+        track := Rectangle {
+            height: 10px;
+            border-radius: 5px;
             background: Theme.bg-canvas;
             clip: true;
 
-            Rectangle {
+            fill := Rectangle {
                 x: 0px;
                 y: 0px;
                 height: parent.height;
-                width: parent.width * clamp(ratio, 0.0, 1.0);
-                border-radius: 4px;
-                background: bar-color;
+                width: clamped-ratio > 0.0
+                    ? max(parent.width * clamped-ratio, 10px)
+                    : 0px;
+                border-radius: 5px;
+                background: dynamic-color;
+                clip: true;
 
-                animate width { duration: 350ms; easing: ease-out; }
+                animate width { duration: 450ms; easing: ease-in-out; }
+                animate background { duration: 300ms; }
+
+                // Reflet animé subtil pour rendre la jauge vivante
+                if clamped-ratio > 0.0: Rectangle {
+                    x: (parent.width + 40px) * shimmer-phase - 40px;
+                    y: 0px;
+                    width: 40px;
+                    height: parent.height;
+                    background: @linear-gradient(90deg, #ffffff00 0%, #ffffff40 50%, #ffffff00 100%);
+                }
             }
         }
     }

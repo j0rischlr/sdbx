@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -14,7 +15,7 @@ use crate::model::{
 use crate::preflight::PreflightReport;
 
 use crate::{
-    AppWindow, LogLineUi, PreflightStatusUi, QuickConfigUi, SandboxSummaryUi,
+    AppWindow, LogLineUi, PreflightStatusUi, PresetInfoUi, QuickConfigUi, SandboxSummaryUi,
 };
 
 pub fn setup_ui_bridge(
@@ -28,6 +29,8 @@ pub fn setup_ui_bridge(
     let selected_id = Arc::new(RwLock::new(Option::<String>::None));
 
     app.set_dark_mode(prefs.dark_mode);
+    app.set_presets(ModelRc::new(VecModel::from(presets_to_ui(&HashSet::new()))));
+    app.set_quick_preset_idx(prefs.default_quick_preset.to_index());
     if let Some(last_cfg) = &prefs.last_quick_config {
         app.set_quick_config(config_to_ui(last_cfg));
     } else {
@@ -43,8 +46,10 @@ pub fn setup_ui_bridge(
             match event {
                 ManagerEvent::PreflightUpdated(report) => {
                     let ui_report = preflight_to_ui(&report);
+                    let ui_presets = presets_to_ui(&report.cached_presets);
                     let _ = weak_app.upgrade_in_event_loop(move |win| {
                         win.set_preflight(ui_report);
+                        win.set_presets(ModelRc::new(VecModel::from(ui_presets)));
                     });
                 }
                 ManagerEvent::SandboxListChanged | ManagerEvent::SandboxUpdated(_) => {
@@ -122,21 +127,39 @@ pub fn setup_ui_bridge(
         });
     }
 
-    // Quick launch (default preset)
+    // Quick preset selection change (persisted)
+    {
+        let rt_c = Arc::clone(&rt);
+        let prefs_c = Arc::clone(&prefs_state);
+        app.on_quick_preset_changed(move |preset_idx| {
+            let preset = SandboxPreset::from_index(preset_idx);
+            let prefs_inner = Arc::clone(&prefs_c);
+            rt_c.spawn(async move {
+                let mut guard = prefs_inner.write().await;
+                guard.default_quick_preset = preset;
+                if let Some(path) = default_config_path() {
+                    let _ = save_preferences_to(&path, &guard);
+                }
+            });
+        });
+    }
+
+    // Quick launch (selected preset in NewSandboxModal)
     {
         let rt_c = Arc::clone(&rt);
         let mgr = Arc::clone(&manager);
         let sel = Arc::clone(&selected_id);
         let weak = app.as_weak();
-        app.on_quick_launch_clicked(move || {
+        app.on_quick_launch_clicked(move |preset_idx| {
             if let Some(win) = weak.upgrade() {
-                win.set_active_view(2);
+                win.set_active_view(0);
             }
+            let cfg = SandboxConfig::quick_launch(SandboxPreset::from_index(preset_idx));
             let mgr_i = Arc::clone(&mgr);
             let sel_i = Arc::clone(&sel);
             let weak_i = weak.clone();
             rt_c.spawn(async move {
-                match mgr_i.launch_sandbox(SandboxConfig::default(), true).await {
+                match mgr_i.launch_sandbox(cfg, true).await {
                     Ok(id) => {
                         *sel_i.write().await = Some(id);
                         let instances = mgr_i.list_instances().await;
@@ -164,7 +187,7 @@ pub fn setup_ui_bridge(
         app.on_custom_launch_clicked(move |ui_cfg| {
             let cfg = ui_to_config(&ui_cfg);
             if let Some(win) = weak.upgrade() {
-                win.set_active_view(2);
+                win.set_active_view(0);
             }
             let mgr_i = Arc::clone(&mgr);
             let sel_i = Arc::clone(&sel);
@@ -408,6 +431,27 @@ fn push_sandboxes_to_ui(
     });
 }
 
+fn presets_to_ui(cached: &HashSet<SandboxPreset>) -> Vec<PresetInfoUi> {
+    SandboxPreset::ALL
+        .iter()
+        .enumerate()
+        .map(|(idx, preset)| {
+            let (r, g, b) = preset.accent_rgb();
+            PresetInfoUi {
+                index: idx as i32,
+                id: SharedString::from(preset.id()),
+                name: SharedString::from(preset.name()),
+                short_name: SharedString::from(preset.short_name()),
+                tagline: SharedString::from(preset.tagline()),
+                description: SharedString::from(preset.description()),
+                pkg_manager: SharedString::from(preset.package_manager()),
+                accent_color: slint::Color::from_rgb_u8(r, g, b),
+                cached: cached.contains(preset),
+            }
+        })
+        .collect()
+}
+
 fn preflight_to_ui(r: &PreflightReport) -> PreflightStatusUi {
     PreflightStatusUi {
         core_ready: r.is_core_ready(),
@@ -452,6 +496,8 @@ fn summary_to_ui(s: &SandboxInstance, selected: bool) -> SandboxSummaryUi {
     SandboxSummaryUi {
         id: SharedString::from(&s.id),
         name: SharedString::from(&s.config.name),
+        preset_name: SharedString::from(s.config.preset.name()),
+        pkg_manager: SharedString::from(s.config.preset.package_manager()),
         status_code,
         status_label: SharedString::from(status_label),
         is_pulsing: s.status.is_pulsing(),
@@ -507,9 +553,17 @@ fn config_to_ui(c: &SandboxConfig) -> QuickConfigUi {
         2 => 1,
         _ => 2,
     };
+    let disk_idx = match c.resources.disk_gb {
+        None => 0,
+        Some(5) => 1,
+        Some(10) => 2,
+        Some(20) => 3,
+        Some(_) => 4,
+    };
 
     QuickConfigUi {
         name: SharedString::from(&c.name),
+        preset_idx: c.preset.to_index(),
         network_enabled: c.network_enabled,
         display_mode: display_idx,
         resolution_idx: res_idx,
@@ -528,6 +582,7 @@ fn config_to_ui(c: &SandboxConfig) -> QuickConfigUi {
         exchange_read_only: c.exchange.as_ref().map(|e| e.read_only).unwrap_or(false),
         memory_idx: mem_idx,
         cpu_idx,
+        disk_idx,
         enable_gpu: c.resources.enable_gpu,
         git_url: SharedString::from(c.git_clone_url.as_deref().unwrap_or("")),
     }
@@ -561,6 +616,13 @@ fn ui_to_config(u: &QuickConfigUi) -> SandboxConfig {
         1 => 2,
         _ => 4,
     };
+    let disk_gb = match u.disk_idx {
+        1 => Some(5),
+        2 => Some(10),
+        3 => Some(20),
+        4 => Some(50),
+        _ => None,
+    };
 
     let exchange_str = u.exchange_path.trim().to_string();
     let exchange = if u.exchange_enabled && !exchange_str.is_empty() {
@@ -581,7 +643,7 @@ fn ui_to_config(u: &QuickConfigUi) -> SandboxConfig {
 
     SandboxConfig {
         name: u.name.to_string(),
-        preset: SandboxPreset::UbuntuDev,
+        preset: SandboxPreset::from_index(u.preset_idx),
         network_enabled: u.network_enabled,
         display_mode,
         lifecycle: if u.lifecycle_mode == 0 {
@@ -595,6 +657,7 @@ fn ui_to_config(u: &QuickConfigUi) -> SandboxConfig {
             cpus,
             pids_limit: 512,
             enable_gpu: u.enable_gpu,
+            disk_gb,
         },
         git_clone_url,
     }

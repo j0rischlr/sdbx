@@ -10,7 +10,7 @@ use crate::backend::{
     BackendLaunchContext, BoxFuture, BuildProgressEvent, ManagedContainerInfo, SandboxBackend,
 };
 use crate::error::SdbxError;
-use crate::model::{DisplayMode, LifecycleMode, SandboxConfig, SandboxStats};
+use crate::model::{DisplayMode, LifecycleMode, SandboxConfig, SandboxPreset, SandboxStats};
 
 #[derive(Debug, Default, Clone)]
 pub struct PodmanBackend;
@@ -48,6 +48,8 @@ pub fn build_run_args(
         "--label".into(),
         format!("sdbx.name={}", config.name),
         "--label".into(),
+        format!("sdbx.preset={}", config.preset.id()),
+        "--label".into(),
         format!(
             "sdbx.ephemeral={}",
             matches!(config.lifecycle, LifecycleMode::Ephemeral)
@@ -73,6 +75,10 @@ pub fn build_run_args(
     args.push(format!("--memory={}g", config.resources.memory_gb));
     args.push(format!("--cpus={}", config.resources.cpus));
     args.push(format!("--pids-limit={}", config.resources.pids_limit));
+    if let Some(disk_gb) = config.resources.disk_gb {
+        args.push("--storage-opt".into());
+        args.push(format!("size={disk_gb}G"));
+    }
 
     if let Some(exchange) = &config.exchange {
         let mode = if exchange.read_only { "ro" } else { "rw" };
@@ -241,6 +247,10 @@ pub fn parse_podman_ps_json(json_str: &str) -> Result<Vec<ManagedContainerInfo>,
             .get("sdbx.name")
             .cloned()
             .unwrap_or_else(|| format!("sdbx-{sb_id}"));
+        let preset = labels
+            .get("sdbx.preset")
+            .and_then(|v| SandboxPreset::from_id(v))
+            .unwrap_or(SandboxPreset::UbuntuDev);
         let ephemeral = labels
             .get("sdbx.ephemeral")
             .map(|v| v == "true")
@@ -275,6 +285,7 @@ pub fn parse_podman_ps_json(json_str: &str) -> Result<Vec<ManagedContainerInfo>,
             id: sb_id,
             container_id: item.id,
             name,
+            preset,
             running,
             network_enabled,
             display_mode,
@@ -304,6 +315,7 @@ impl SandboxBackend for PodmanBackend {
     fn ensure_image<'a>(
         &'a self,
         image_tag: &'a str,
+        image_label: &'a str,
         containerfile_content: &'a str,
         uid: u32,
         gid: u32,
@@ -317,9 +329,9 @@ impl SandboxBackend for PodmanBackend {
                 return Ok(());
             }
 
-            let _ = progress_tx.send(BuildProgressEvent::Step(
-                "Construction initiale de l'image Ubuntu 24.04…".into(),
-            ));
+            let _ = progress_tx.send(BuildProgressEvent::Step(format!(
+                "Construction initiale de l'image {image_label}…"
+            )));
 
             let build_dir =
                 std::env::temp_dir().join(format!("sdbx-build-{}", uuid::Uuid::new_v4()));
@@ -386,9 +398,9 @@ impl SandboxBackend for PodmanBackend {
                 });
             }
 
-            let _ = progress_tx.send(BuildProgressEvent::Step(
-                "Image Ubuntu 24.04 construite avec succès.".into(),
-            ));
+            let _ = progress_tx.send(BuildProgressEvent::Step(format!(
+                "Image {image_label} construite avec succès."
+            )));
             Ok(())
         })
     }
@@ -685,12 +697,25 @@ mod tests {
 
     #[test]
     fn parses_podman_ps_json() {
-        let sample = r#"[{"Id":"abc123def456","State":"running","Labels":{"sdbx.id":"1111","sdbx.name":"dev","sdbx.ephemeral":"false","sdbx.network":"true","sdbx.display":"wayland"}}]"#;
+        let sample = r#"[{"Id":"abc123def456","State":"running","Labels":{"sdbx.id":"1111","sdbx.name":"dev","sdbx.preset":"arch-dev","sdbx.ephemeral":"false","sdbx.network":"true","sdbx.display":"wayland"}}]"#;
         let list = parse_podman_ps_json(sample).unwrap();
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].id, "1111");
+        assert_eq!(list[0].preset, SandboxPreset::ArchDev);
         assert!(list[0].running);
         assert_eq!(list[0].lifecycle, LifecycleMode::Persistent);
         assert!(matches!(list[0].display_mode, DisplayMode::WaylandDesktop { .. }));
+    }
+
+    #[test]
+    fn build_run_args_includes_preset_label_and_image_tag() {
+        let cfg = SandboxConfig {
+            name: "alpine-box".into(),
+            preset: SandboxPreset::AlpineDev,
+            ..Default::default()
+        };
+        let args = build_run_args("a1", &cfg, &BackendLaunchContext::default(), false, false);
+        assert!(args.contains(&"sdbx.preset=alpine-dev".into()));
+        assert!(args.contains(&"localhost/sdbx-alpine-dev:v1".into()));
     }
 }

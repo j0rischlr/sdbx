@@ -4,8 +4,9 @@ Application desktop Linux écrite en **Rust** et **Slint** permettant de créer 
 
 ## Fonctionnalités
 
-- **Lancement rapide préconfiguré** : démarre en un clic une sandbox **Ubuntu 24.04** (`git`, `curl`, `wget`, `build-essential`, `python3`, `python3-pip`, `sudo`, `foot`) et ouvre automatiquement votre terminal système attaché à l'environnement isolé.
+- **Lancement rapide multi-distributions** : démarre en un clic une sandbox parmi 5 distributions Linux (**Ubuntu 24.04**, **Debian 12**, **Fedora**, **Arch Linux**, **Alpine**) préconfigurées (`git`, `curl`, `wget`, `python3`, `sudo`, `foot`, toolchain C/C++) et ouvre automatiquement votre terminal système attaché à l'environnement isolé.
 - **Paramétrage rapide** :
+  - **Sélecteur de distribution Linux** : choix de l'image de base avec indicateur de cache local.
   - **Réseau** : accès Internet via `pasta` (`ON`) ou isolation réseau stricte `--network=none` (`OFF`).
   - **Affichage** : mode **CLI (Terminal)** ou **Bureau Wayland imbriqué** (`weston` dans une fenêtre dédiée, `1280×800` ou `1600×900`, accélération `/dev/dri` optionnelle).
   - **Cycle de vie** : **Éphémère** par défaut (nettoyage automatique à l'arrêt et à la fermeture de l'application) ou **Persistante** (conservée et redémarrable).
@@ -58,14 +59,18 @@ cargo clippy --all-targets -- -D warnings
 cargo test
 ```
 
-> Au premier lancement d'une sandbox, `sdbx` construit automatiquement l'image locale `localhost/sdbx-ubuntu-dev:v1` à partir de `assets/Containerfile.ubuntu-dev` et affiche la progression en direct.
+> Au premier lancement d'une distribution, `sdbx` construit automatiquement l'image locale correspondante (`localhost/sdbx-<distro>-dev:v1`) à partir de `assets/Containerfile.<distro>-dev` et affiche la progression en direct.
 
 ## Structure du projet
 
 ```text
 sdbx/
 ├── assets/
-│   └── Containerfile.ubuntu-dev   # Image préconfigurée Ubuntu 24.04
+│   ├── Containerfile.ubuntu-dev   # Image préconfigurée Ubuntu 24.04
+│   ├── Containerfile.debian-dev   # Image préconfigurée Debian 12
+│   ├── Containerfile.fedora-dev   # Image préconfigurée Fedora
+│   ├── Containerfile.arch-dev     # Image préconfigurée Arch Linux
+│   └── Containerfile.alpine-dev   # Image préconfigurée Alpine
 ├── src/
 │   ├── backend/
 │   │   ├── mod.rs                 # Trait SandboxBackend

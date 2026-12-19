@@ -1,10 +1,11 @@
 import { LineEdit, ScrollView } from "std-widgets.slint";
 import { Theme } from "../theme.slint";
-import { PreflightStatusUi, QuickConfigUi } from "../types.slint";
+import { PreflightStatusUi, PresetInfoUi, QuickConfigUi } from "../types.slint";
 import { SdbxIcon } from "../components/icon.slint";
 import { ActionButton } from "../components/action_button.slint";
 import { ToggleSwitch } from "../components/toggle_switch.slint";
 import { SegmentedControl } from "../components/segmented_control.slint";
+import { DistroDropdown } from "../components/distro_selector.slint";
 
 component OptionCard inherits Rectangle {
     border-radius: Theme.radius-md;
@@ -17,6 +18,7 @@ component OptionCard inherits Rectangle {
 export component QuickConfigView inherits Rectangle {
     in-out property <QuickConfigUi> config;
     in property <PreflightStatusUi> preflight;
+    in property <[PresetInfoUi]> presets: [];
 
     callback back-clicked();
     callback pick-exchange-folder();
@@ -25,14 +27,19 @@ export component QuickConfigView inherits Rectangle {
     background: transparent;
 
     VerticalLayout {
-        // Barre supérieure de la vue
+        // Barre supérieure fixe et épurée
         Rectangle {
-            height: 58px;
-            background: transparent;
+            height: 54px;
+            background: Theme.bg-surface;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            animate background, border-color { duration: Theme.anim-normal; }
+
             HorizontalLayout {
-                padding-left: 24px;
-                padding-right: 24px;
-                spacing: 14px;
+                padding-left: 16px;
+                padding-right: 16px;
+                spacing: 12px;
+
                 VerticalLayout {
                     alignment: center;
                     ActionButton {
@@ -43,44 +50,113 @@ export component QuickConfigView inherits Rectangle {
                 }
                 VerticalLayout {
                     alignment: center;
+                    horizontal-stretch: 1;
                     Text {
-                        text: "Paramétrage rapide";
-                        font-size: 18px;
+                        text: "Paramétrage complet";
+                        font-size: 17px;
                         font-weight: 700;
                         color: Theme.text-primary;
-                    }
-                }
-                Rectangle { horizontal-stretch: 1; }
-                VerticalLayout {
-                    alignment: center;
-                    width: 240px;
-                    LineEdit {
-                        placeholder-text: "Nom (auto si vide)";
-                        text: config.name;
-                        edited(val) => { config.name = val; }
+                        overflow: elide;
                     }
                 }
             }
         }
 
+        // Corps scrollable : colonne verticale unique et centrée
         ScrollView {
             vertical-stretch: 1;
 
-            VerticalLayout {
-                padding-left: 24px;
-                padding-right: 24px;
-                padding-bottom: 24px;
-                spacing: 16px;
+            HorizontalLayout {
+                alignment: center;
+                padding-top: 18px;
+                padding-bottom: 22px;
+                padding-left: 16px;
+                padding-right: 16px;
 
-                // Ligne 1 : Affichage & Réseau
-                HorizontalLayout {
-                    spacing: 16px;
+                VerticalLayout {
+                    width: min(root.width - 32px, 720px);
+                    spacing: 14px;
 
-                    // Carte Affichage (CLI / Wayland)
+                    // 1. Identité & Distribution Linux
                     OptionCard {
-                        horizontal-stretch: 1;
                         VerticalLayout {
-                            padding: 18px;
+                            padding: 16px;
+                            spacing: 12px;
+
+                            HorizontalLayout {
+                                spacing: 10px;
+                                SdbxIcon {
+                                    name: "cube";
+                                    icon-color: Theme.accent;
+                                    size: 18px;
+                                }
+                                Text {
+                                    text: "Identité & Distribution";
+                                    font-size: 14px;
+                                    font-weight: 700;
+                                    color: Theme.text-primary;
+                                    horizontal-stretch: 1;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: "Nom de la sandbox";
+                                    font-size: 12px;
+                                    color: Theme.text-secondary;
+                                }
+                                LineEdit {
+                                    placeholder-text: "Nom automatique si laissé vide";
+                                    text: config.name;
+                                    edited(val) => { config.name = val; }
+                                }
+                            }
+
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: "Distribution Linux (Image de base)";
+                                    font-size: 12px;
+                                    color: Theme.text-secondary;
+                                }
+                                DistroDropdown {
+                                    presets: root.presets;
+                                    selected-index <=> config.preset-idx;
+                                }
+                            }
+
+                            if presets.length > 0 && config.preset-idx >= 0 && config.preset-idx < presets.length: Rectangle {
+                                border-radius: Theme.radius-sm;
+                                background: Theme.bg-elevated;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
+
+                                HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 12px;
+                                    padding-top: 8px;
+                                    padding-bottom: 8px;
+                                    spacing: 10px;
+
+                                    Text {
+                                        text: presets[config.preset-idx].description;
+                                        font-size: 12px;
+                                        color: Theme.text-secondary;
+                                        wrap: word-wrap;
+                                        horizontal-stretch: 1;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 2. Environnement d'affichage
+                    OptionCard {
+                        VerticalLayout {
+                            padding: 16px;
                             spacing: 12px;
 
                             HorizontalLayout {
@@ -95,6 +171,8 @@ export component QuickConfigView inherits Rectangle {
                                     font-size: 14px;
                                     font-weight: 700;
                                     color: Theme.text-primary;
+                                    horizontal-stretch: 1;
+                                    vertical-alignment: center;
                                 }
                             }
 
@@ -104,41 +182,79 @@ export component QuickConfigView inherits Rectangle {
                                 changed(idx) => { config.display-mode = idx; }
                             }
 
-                            if config.display-mode == 1: VerticalLayout {
-                                spacing: 8px;
-                                Text {
-                                    text: "Résolution du bureau imbriqué (Weston) :";
-                                    font-size: 12px;
-                                    color: Theme.text-secondary;
-                                }
-                                SegmentedControl {
-                                    options: ["1280 × 800", "1600 × 900"];
-                                    selected-index: config.resolution-idx;
-                                    changed(idx) => { config.resolution-idx = idx; }
-                                }
-                                if !preflight.wayland-ready: Text {
-                                    text: "Attention : `weston` ou une session Wayland hôte n'a pas été détectée.";
-                                    font-size: 11px;
-                                    color: Theme.warning;
-                                    wrap: word-wrap;
-                                }
-                            }
-
                             if config.display-mode == 0: Text {
                                 text: "Ouvre automatiquement votre terminal hôte attaché à la sandbox.";
                                 font-size: 12px;
                                 color: Theme.text-secondary;
                                 wrap: word-wrap;
                             }
+
+                            if config.display-mode == 1: VerticalLayout {
+                                spacing: 10px;
+
+                                VerticalLayout {
+                                    spacing: 6px;
+                                    Text {
+                                        text: "Résolution du bureau imbriqué (Weston)";
+                                        font-size: 12px;
+                                        color: Theme.text-secondary;
+                                    }
+                                    SegmentedControl {
+                                        options: ["1280 × 800", "1600 × 900"];
+                                        selected-index: config.resolution-idx;
+                                        changed(idx) => { config.resolution-idx = idx; }
+                                    }
+                                }
+
+                                if !preflight.wayland-ready: Text {
+                                    text: "Attention : `weston` ou une session Wayland hôte n'a pas été détectée.";
+                                    font-size: 11px;
+                                    color: Theme.warning;
+                                    wrap: word-wrap;
+                                }
+
+                                Rectangle {
+                                    height: 1px;
+                                    background: Theme.border-subtle;
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    VerticalLayout {
+                                        horizontal-stretch: 1;
+                                        Text {
+                                            text: "Accélération GPU (/dev/dri)";
+                                            font-size: 13px;
+                                            font-weight: 600;
+                                            color: Theme.text-primary;
+                                        }
+                                        Text {
+                                            text: preflight.dri-available
+                                                ? "Partage du rendu matériel dans la session Wayland."
+                                                : "Aucun périphérique /dev/dri détecté sur l'hôte.";
+                                            font-size: 11px;
+                                            color: Theme.text-secondary;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        ToggleSwitch {
+                                            checked: config.enable-gpu;
+                                            enabled: preflight.dri-available;
+                                            toggled(val) => { config.enable-gpu = val; }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
-                    // Carte Réseau & Cycle de vie
+                    // 3. Réseau & Cycle de vie
                     OptionCard {
-                        horizontal-stretch: 1;
                         VerticalLayout {
-                            padding: 18px;
-                            spacing: 14px;
+                            padding: 16px;
+                            spacing: 12px;
 
                             HorizontalLayout {
                                 spacing: 10px;
@@ -161,11 +277,15 @@ export component QuickConfigView inherits Rectangle {
                                             : "Hors-ligne strict (--network=none)";
                                         font-size: 12px;
                                         color: Theme.text-secondary;
+                                        wrap: word-wrap;
                                     }
                                 }
-                                ToggleSwitch {
-                                    checked: config.network-enabled;
-                                    toggled(val) => { config.network-enabled = val; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    ToggleSwitch {
+                                        checked: config.network-enabled;
+                                        toggled(val) => { config.network-enabled = val; }
+                                    }
                                 }
                             }
 
@@ -175,32 +295,91 @@ export component QuickConfigView inherits Rectangle {
                             }
 
                             VerticalLayout {
-                                spacing: 8px;
+                                spacing: 6px;
                                 Text {
                                     text: "Cycle de vie";
-                                    font-size: 14px;
+                                    font-size: 13px;
                                     font-weight: 700;
                                     color: Theme.text-primary;
                                 }
                                 SegmentedControl {
-                                    options: ["Éphémère (auto-nettoyée)", "Persistante (conservée)"];
+                                    options: ["Éphémère", "Persistante"];
                                     selected-index: config.lifecycle-mode;
                                     changed(idx) => { config.lifecycle-mode = idx; }
+                                }
+                                Text {
+                                    text: config.lifecycle-mode == 0
+                                        ? "Supprimée automatiquement à l'arrêt."
+                                        : "Conservée sur disque et redémarrable.";
+                                    font-size: 12px;
+                                    color: Theme.text-secondary;
+                                    wrap: word-wrap;
                                 }
                             }
                         }
                     }
-                }
 
-                // Ligne 2 : Dossier d'échange & Ressources
-                HorizontalLayout {
-                    spacing: 16px;
-
-                    // Dossier d'échange
+                    // 4. Ressources allouées
                     OptionCard {
-                        horizontal-stretch: 1;
                         VerticalLayout {
-                            padding: 18px;
+                            padding: 16px;
+                            spacing: 12px;
+
+                            Text {
+                                text: "Ressources allouées";
+                                font-size: 14px;
+                                font-weight: 700;
+                                color: Theme.text-primary;
+                            }
+
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: "Mémoire RAM";
+                                    font-size: 12px;
+                                    color: Theme.text-secondary;
+                                }
+                                SegmentedControl {
+                                    options: ["1 Go", "2 Go", "4 Go", "8 Go"];
+                                    selected-index: config.memory-idx;
+                                    changed(idx) => { config.memory-idx = idx; }
+                                }
+                            }
+
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: "Cœurs CPU";
+                                    font-size: 12px;
+                                    color: Theme.text-secondary;
+                                }
+                                SegmentedControl {
+                                    options: ["1 CPU", "2 CPU", "4 CPU"];
+                                    selected-index: config.cpu-idx;
+                                    changed(idx) => { config.cpu-idx = idx; }
+                                }
+                            }
+
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: "Taille du disque";
+                                    font-size: 12px;
+                                    color: Theme.text-secondary;
+                                }
+                                SegmentedControl {
+                                    options: ["Auto", "5 Go", "10 Go", "20 Go", "50 Go"];
+                                    selected-index: config.disk-idx;
+                                    changed(idx) => { config.disk-idx = idx; }
+                                }
+                            }
+                        }
+                    }
+
+                    // 5. Dossier d'échange (/exchange)
+                    OptionCard {
+                        VerticalLayout {
+                            padding: 16px;
                             spacing: 12px;
 
                             HorizontalLayout {
@@ -217,16 +396,21 @@ export component QuickConfigView inherits Rectangle {
                                         font-size: 14px;
                                         font-weight: 700;
                                         color: Theme.text-primary;
+                                        overflow: elide;
                                     }
                                     Text {
                                         text: "Partage optionnel d'un unique répertoire hôte.";
                                         font-size: 12px;
                                         color: Theme.text-secondary;
+                                        wrap: word-wrap;
                                     }
                                 }
-                                ToggleSwitch {
-                                    checked: config.exchange-enabled;
-                                    toggled(val) => { config.exchange-enabled = val; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    ToggleSwitch {
+                                        checked: config.exchange-enabled;
+                                        toggled(val) => { config.exchange-enabled = val; }
+                                    }
                                 }
                             }
 
@@ -269,94 +453,34 @@ export component QuickConfigView inherits Rectangle {
                         }
                     }
 
-                    // Ressources & GPU
+                    // 6. Clonage Git au démarrage (optionnel)
                     OptionCard {
-                        horizontal-stretch: 1;
                         VerticalLayout {
-                            padding: 18px;
-                            spacing: 12px;
-
-                            Text {
-                                text: "Ressources allouées";
-                                font-size: 14px;
-                                font-weight: 700;
-                                color: Theme.text-primary;
-                            }
-
-                            VerticalLayout {
-                                spacing: 6px;
-                                Text {
-                                    text: "Mémoire RAM";
-                                    font-size: 12px;
-                                    color: Theme.text-secondary;
-                                }
-                                SegmentedControl {
-                                    options: ["1 Go", "2 Go", "4 Go", "8 Go"];
-                                    selected-index: config.memory-idx;
-                                    changed(idx) => { config.memory-idx = idx; }
-                                }
-                            }
-
-                            VerticalLayout {
-                                spacing: 6px;
-                                Text {
-                                    text: "Cœurs CPU";
-                                    font-size: 12px;
-                                    color: Theme.text-secondary;
-                                }
-                                SegmentedControl {
-                                    options: ["1 CPU", "2 CPU", "4 CPU"];
-                                    selected-index: config.cpu-idx;
-                                    changed(idx) => { config.cpu-idx = idx; }
-                                }
-                            }
-
-                            if config.display-mode == 1: HorizontalLayout {
-                                spacing: 10px;
-                                VerticalLayout {
-                                    horizontal-stretch: 1;
-                                    Text {
-                                        text: "Accélération GPU (/dev/dri)";
-                                        font-size: 12px;
-                                        font-weight: 600;
-                                        color: Theme.text-primary;
-                                    }
-                                }
-                                ToggleSwitch {
-                                    checked: config.enable-gpu;
-                                    enabled: preflight.dri-available;
-                                    toggled(val) => { config.enable-gpu = val; }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Ligne 3 : Clonage Git au démarrage (optionnel)
-                OptionCard {
-                    VerticalLayout {
-                        padding: 18px;
-                        spacing: 10px;
-                        HorizontalLayout {
+                            padding: 16px;
                             spacing: 10px;
-                            Text {
-                                text: "Cloner un dépôt Git au démarrage (optionnel)";
-                                font-size: 14px;
-                                font-weight: 700;
-                                color: Theme.text-primary;
-                                horizontal-stretch: 1;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Text {
+                                    text: "Cloner un dépôt Git au démarrage (optionnel)";
+                                    font-size: 14px;
+                                    font-weight: 700;
+                                    color: Theme.text-primary;
+                                    horizontal-stretch: 1;
+                                    overflow: elide;
+                                }
+                                if !config.network-enabled: Text {
+                                    text: "Nécessite Réseau ON";
+                                    font-size: 11px;
+                                    color: Theme.warning;
+                                    vertical-alignment: center;
+                                }
                             }
-                            if !config.network-enabled: Text {
-                                text: "Nécessite Réseau ON";
-                                font-size: 11px;
-                                color: Theme.warning;
+                            LineEdit {
+                                enabled: config.network-enabled;
+                                placeholder-text: "https://github.com/utilisateur/depot.git";
+                                text: config.git-url;
+                                edited(val) => { config.git-url = val; }
                             }
-                        }
-                        LineEdit {
-                            enabled: config.network-enabled;
-                            placeholder-text: "https://github.com/utilisateur/depot.git";
-                            text: config.git-url;
-                            edited(val) => { config.git-url = val; }
                         }
                     }
                 }
@@ -365,19 +489,22 @@ export component QuickConfigView inherits Rectangle {
 
         // Barre inférieure d'action
         Rectangle {
-            height: 68px;
+            height: 64px;
             background: Theme.bg-surface;
             border-width: 1px;
             border-color: Theme.border-subtle;
             animate background, border-color { duration: Theme.anim-normal; }
 
             HorizontalLayout {
-                padding-left: 24px;
-                padding-right: 24px;
+                padding-left: 20px;
+                padding-right: 20px;
                 spacing: 12px;
 
                 Text {
-                    text: (config.display-mode == 1 ? "Desktop Wayland" : "CLI")
+                    text: (presets.length > 0 && config.preset-idx >= 0 && config.preset-idx < presets.length
+                            ? presets[config.preset-idx].name + " · "
+                            : "")
+                        + (config.display-mode == 1 ? "Desktop Wayland" : "CLI")
                         + " · "
                         + (config.network-enabled ? "Réseau ON" : "Hors-ligne")
                         + " · "
@@ -387,6 +514,7 @@ export component QuickConfigView inherits Rectangle {
                     color: Theme.text-secondary;
                     vertical-alignment: center;
                     horizontal-stretch: 1;
+                    overflow: elide;
                 }
 
                 VerticalLayout {

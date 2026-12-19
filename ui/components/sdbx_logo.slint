@@ -1,0 +1,163 @@
+import { Theme } from "../theme.slint";
+
+export component SdbxLogo inherits Rectangle {
+    in property <length> size: 30px;
+    in property <bool> dark-mode: Theme.dark-mode;
+    in property <bool> shutter-closed: true;
+    in property <bool> show-core: true;
+    in property <bool> show-brackets: false;
+
+    // Inversion fidèle des couleurs du SVG icon-anime-white.svg en mode sombre
+    property <color> bg-color: dark-mode ? #09090b : #f4f4f5;
+    property <color> shutter-color: dark-mode ? #f4f4f5 : #09090b;
+    property <color> core-color: dark-mode ? #09090b : #f4f4f5;
+    property <color> brackets-color: dark-mode ? #71717a : #a1a1aa;
+
+    width: size;
+    height: size;
+    border-radius: size * 26.0 / 112.0;
+    background: bg-color;
+    clip: true;
+
+    animate background { duration: Theme.anim-normal; }
+
+    // Chevrons < > centrés (coordonnées SVG transposées de [8..120] vers [0..112])
+    Path {
+        property <float> scale-factor: show-brackets ? 1.0 : 0.5;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: parent.width * scale-factor;
+        height: parent.height * scale-factor;
+        viewbox-width: 112;
+        viewbox-height: 112;
+        stroke: brackets-color;
+        stroke-width: max(1.5px, size * 3.0 / 112.0 * scale-factor);
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        fill: transparent;
+        opacity: show-brackets ? 1.0 : 0.0;
+        commands: "M 46 48 L 38 56 L 46 64 M 66 48 L 74 56 L 66 64";
+
+        animate opacity, width, height, stroke {
+            duration: 450ms;
+            easing: cubic-bezier(0.76, 0.0, 0.24, 1.0);
+        }
+    }
+
+    // Volet (shutter) : bordure fine ouverte (8/112) -> pleine fermeture (size/2)
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: parent.border-radius;
+        background: transparent;
+        border-width: shutter-closed ? (size / 2 + 1px) : (size * 8.0 / 112.0);
+        border-color: shutter-color;
+
+        animate border-width {
+            duration: 700ms;
+            easing: cubic-bezier(0.76, 0.0, 0.24, 1.0);
+        }
+        animate border-color { duration: Theme.anim-normal; }
+    }
+
+    // Noyau central (core) : carré 16/112 rx=4/112
+    Rectangle {
+        property <length> target-size: show-core ? (size * 16.0 / 112.0) : 0px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: target-size;
+        height: target-size;
+        border-radius: self.width * 0.25;
+        background: core-color;
+        opacity: show-core ? 1.0 : 0.0;
+
+        animate width, height, opacity {
+            duration: 300ms;
+            easing: cubic-bezier(0.76, 0.0, 0.24, 1.0);
+        }
+        animate background { duration: Theme.anim-normal; }
+    }
+}
+
+export component StartupSplash inherits Rectangle {
+    in property <bool> dark-mode: Theme.dark-mode;
+    callback finished();
+
+    property <bool> shutter-closed: false;
+    property <bool> show-brackets: true;
+    property <bool> show-core: false;
+    property <bool> fading-out: false;
+
+    background: Theme.bg-canvas;
+    opacity: fading-out ? 0.0 : 1.0;
+
+    animate opacity { duration: 300ms; easing: ease-out; }
+
+    // Permet de passer le splash au clic
+    TouchArea {
+        clicked => { root.finished(); }
+    }
+
+    // Séquence one-shot fidèle à icon-anime-white.svg
+    close-timer := Timer {
+        interval: 200ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            root.shutter-closed = true;
+            root.show-brackets = false;
+        }
+    }
+
+    core-timer := Timer {
+        interval: 750ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            root.show-core = true;
+        }
+    }
+
+    fade-timer := Timer {
+        interval: 1350ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            root.fading-out = true;
+        }
+    }
+
+    done-timer := Timer {
+        interval: 1650ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            root.finished();
+        }
+    }
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 18px;
+
+        HorizontalLayout {
+            alignment: center;
+            SdbxLogo {
+                size: 112px;
+                dark-mode: root.dark-mode;
+                shutter-closed: root.shutter-closed;
+                show-core: root.show-core;
+                show-brackets: root.show-brackets;
+            }
+        }
+
+        Text {
+            text: "sdbx";
+            font-size: 26px;
+            font-weight: 800;
+            color: Theme.text-primary;
+            horizontal-alignment: center;
+            letter-spacing: 1px;
+        }
+    }
+}
